@@ -1,0 +1,45 @@
+name: Montar APK
+on:
+  push:
+    branches: [main]
+    paths: ['jogo/**', 'android/**', '.github/workflows/apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Chave de assinatura
+        env:
+          CHAVE_APK: ${{ secrets.CHAVE_APK }}
+        run: |
+          if [ -n "$CHAVE_APK" ]; then
+            echo "$CHAVE_APK" | base64 -d > "$RUNNER_TEMP/chave.jks"
+            echo "KS_FILE=$RUNNER_TEMP/chave.jks" >> $GITHUB_ENV
+            echo "KS_PASS=${{ secrets.CHAVE_SENHA }}" >> $GITHUB_ENV
+            echo "KS_ALIAS=distrito" >> $GITHUB_ENV
+          else
+            echo "::warning::Sem CHAVE_APK: usando chave temporaria (o app nao atualiza por cima)."
+            keytool -genkeypair -keystore "$RUNNER_TEMP/chave.jks" -alias distrito -keyalg RSA -keysize 2048 -validity 10000 -storepass distritozero -keypass distritozero -dname "CN=Distrito Zero"
+            echo "KS_FILE=$RUNNER_TEMP/chave.jks" >> $GITHUB_ENV
+          fi
+      - name: Montar
+        env:
+          VERSAO: ${{ github.run_number }}
+        run: |
+          cp jogo/index.html android/app/src/main/assets/index.html
+          cd android && gradle --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ../distrito-zero.apk
+      - name: Publicar
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Distrito Zero v${{ github.run_number }}
+          files: distrito-zero.apk
+          make_latest: true

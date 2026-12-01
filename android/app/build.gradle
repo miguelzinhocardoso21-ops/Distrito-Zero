@@ -1,0 +1,21 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'app.distritozero'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'app.distritozero.jogo'
+        minSdk 24
+        targetSdk 34
+        versionCode (System.getenv('VERSAO') ?: '1').toInteger()
+        versionName System.getenv('VERSAO') ?: '1'
+    }
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('KS_FILE') ?: 'chave.jks')
+            storePassword System.getenv('KS_PASS') ?: 'distritozero'
+            keyAlias System.getenv('KS_ALIAS') ?: 'distrito'
+            keyPassword System.getenv('KS_PASS') ?: 'distritozero'
+        }
+    }
+    buildTypes { release { signingConfig signingConfigs.release; minifyEnabled false } }
+}
