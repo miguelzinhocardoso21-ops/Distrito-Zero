@@ -1,4 +1,5 @@
 plugins { id 'com.android.application' }
+def versao = System.getenv('VERSAO') ?: '1'
 android {
     namespace 'app.distritozero'
     compileSdk 34
@@ -6,8 +7,8 @@ android {
         applicationId 'app.distritozero.jogo'
         minSdk 24
         targetSdk 34
-        versionCode (System.getenv('VERSAO') ?: '1').toInteger()
-        versionName System.getenv('VERSAO') ?: '1'
+        versionCode versao.toInteger()
+        versionName versao
     }
     signingConfigs {
         release {
