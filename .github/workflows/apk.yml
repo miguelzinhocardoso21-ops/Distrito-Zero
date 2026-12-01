@@ -44,3 +44,4 @@ jobs:
           name: Distrito Zero v${{ github.run_number }}
           files: distrito-zero.apk
           make_latest: true
+# assinatura fixa ativada
