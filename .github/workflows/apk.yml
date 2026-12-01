@@ -33,6 +33,7 @@ jobs:
         env:
           VERSAO: ${{ github.run_number }}
         run: |
+          mkdir -p android/app/src/main/assets
           cp jogo/index.html android/app/src/main/assets/index.html
           cd android && gradle --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk ../distrito-zero.apk
