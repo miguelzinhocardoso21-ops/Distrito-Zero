@@ -823,7 +823,7 @@ function buildCity() {
     ['mare', 'HOTEL MARÉ ROSA', '#0b2233', '#4ff5e8'], ['brisa', 'SORVETES BRISA', '#fff0f6', '#c2186a'],
     ['surf', 'SURF CORAL', '#0e6f78', '#fff6d0'], ['clinica', 'CLÍNICA DA ORLA', '#ffffff', '#c0182b'], ['arsenal', 'ARSENAL DO PORTO', '#1d2418', '#ffb347'],
     ['cais', 'FUNILARIA DO CAIS', '#4a1f6e', '#9fe8ff'], ['hangar', 'HANGAR TURBO', '#12182e', '#ff5fae'], ['salao', 'SALÃO DAS PALMEIRAS', '#7a1c4a', '#ffe6f2'],
-    ['quiosque', 'QUIOSQUE DA MARINA', '#d6451f', '#fff3d6'], ['casa', 'CASA CORAL', '#14573c', '#ffd9c2'], ['neon', 'CLUBE NÉON', '#150b30', '#c78bff']
+    ['quiosque', 'QUIOSQUE DA MARINA', '#d6451f', '#fff3d6'], ['casa', 'CASA CORAL', '#14573c', '#ffd9c2'], ['neon', 'CLUBE NÉON', '#150b30', '#c78bff'], ['academia', 'ACADEMIA PUMP', '#2a1550', '#ff9d5c']
   ]);
 
   const mb = new MeshBuilder(), glow = new MeshBuilder();
@@ -1567,6 +1567,7 @@ function buildOutskirts(K) {
   shopAt('salao', 66, -250, { name: 'Salão das Palmeiras', kind: 'barber', sign: 'salao', col: '#f4cf9c', awning: '#7a1c4a', neon: 2 });
   shopAt('quiosque', 24, 346, { name: 'Quiosque da Marina', kind: 'food', sign: 'quiosque', col: '#f6a987', awning: '#d6451f', neon: 3 });
   shopAt('casa', -150, 336, { name: 'Casa Coral', kind: 'prop', sign: 'casa', col: '#88d6b0', awning: '#14573c', neon: 1, h: 10 });
+  shopAt('academia', 330, 70, { name: 'Academia Pump', kind: 'academia', sign: 'academia', col: '#6a4aa8', awning: '#ff7a2f', neon: 2 });
   World.places.posto = { x: -23.2, z: -204, name: 'Posto Sol', kind: 'posto', out: [-1, 0], side: 1 };
   reserve(-23.2, -204, 4, 8);
 
@@ -2217,7 +2218,7 @@ function drawActor(a, detail) {
   if (a.rag) { const r = a.rag; Object.assign(p, { rag: r, fall: 0, roll: 0, weapon: null, elbowR: 0, elbowL: 0, armR: r.l[0], armL: r.l[1], spread: .35, twist: 0, amt: 0, lean: 0, bend: 0, stance: 0, headX: r.head ? -.75 : 0, headY: 0, bank: 0, lunge: 0, sway: 0 }); }
   if (a.sitting) Object.assign(p, { sit: true, amt: 0, armR: -.55, armL: -.55, elbowR: .7, elbowL: .7, spread: .08, weapon: null, back: null, hip: null, headY: 0, lean: 0, bend: 0 });
   if (a.lying) Object.assign(p, { fall: 1, amt: 0, armR: .05, armL: .05, elbowR: .1, elbowL: .1, spread: .12, twist: 0, lean: 0, bend: 0, stance: 0, headX: 0, headY: Math.sin(Game.t * .7) * .1, weapon: null, back: null, hip: null });
-  extraPose(a, p); Social.pose(a, p); Socorro.pose(a, p); Cachorro.pose(a, p); smoothPose(a, p); Nado.pose(a, p);
+  extraPose(a, p); Social.pose(a, p); Socorro.pose(a, p); Cachorro.pose(a, p); Academia.pose(a, p); smoothPose(a, p); Nado.pose(a, p);
   drawHumanoid(a.look, a.x, a.y, a.z, a.h, a.scale, p, a.flash > 0, detail);
 }
 
@@ -5281,6 +5282,10 @@ const Face = {
 // ===== Progresso do jogador =====
 const newState = () => ({ face: 0, money: 2500, story: 0, done: {}, houses: ['home'], home: 'home', garage: [], owned: { top: ['camiseta', 'regata', 'moletom'], hat: ['nenhum'], glasses: ['nenhum'] }, look: defaultLook(), arsenal: { punho: true, pistola: true }, ammo: { pistola: { mag: 12, res: 36 } }, weapon: 'punho', armor: 0, hp: 100, time: 17.2, vice: 1, day: 1, stats: { nocautes: 0, missoes: 0, ganhos: 0 }, vida: newVida() });
 let S = newState();
+// custo de vida: crime paga menos, carros, armas e imóveis custam mais
+const Economia = { crime: .65, carros: 1.5, armas: 1.3 };
+for (const k in VEHICLES) VEHICLES[k].price = Math.round(VEHICLES[k].price * Economia.carros / 50) * 50;
+for (const k in WEAPONS) { const w = WEAPONS[k]; if (w.price) w.price = Math.round(w.price * Economia.armas / 10) * 10; if (w.packPrice) w.packPrice = Math.round(w.packPrice * Economia.armas / 10) * 10; }
 const Money = {
   add(v) { v = Math.round(v); S.money += v; if (v > 0) S.stats.ganhos += v; UI.moneyPop(v); },
   spend(v) { if (S.money < v) return false; S.money -= v; UI.moneyPop(-v); return true; }
@@ -5512,6 +5517,7 @@ const Missions = {
     if (d.plan && !planned) return Golpe.plan();
     if (d.legal) {
       if (Police.stars || Face.inv) { Sfx.play('deny'); UI.toast('Com a polícia atrás de você ninguém contrata', 'bad'); return false; }
+      if (d.mini === 'cozinha') { Police.clear(); Cozinha.comecar(); return true; }
       if (d.mini) { Police.clear(); Mini.open(d.mini); return true; }
     }
     const M = this.cur = { id, def: d, actors: [], vehicles: [], cases: [], pickups: [], i: -1, time: 0, t: 0 };
@@ -5551,6 +5557,7 @@ const Missions = {
   complete() {
     const M = this.cur, d = M.def; let reward = (M.rewardCalc || d.reward) + (M.extra || 0);
     let extra = '';
+    if (!d.legal && !d.plan) reward = Math.round(reward * Economia.crime / 10) * 10;
     if (d.legal) { const r = Vida.payShift(d.id, reward); reward = r.pay; extra = r.text; }
     else if (!HONESTAS.includes(d.id)) Vida.crime();
     if (d.bonus === 'taco') { Combat.give('taco'); extra = 'Você ganhou um taco de beisebol'; }
@@ -5947,7 +5954,7 @@ const Heist = {
     this.panel('choose', 'CARRO TRANCADO', `${v.spec.name} · trava ${['fácil', 'média', 'difícil'][this.lv - 1]}`,
       [['lock', 'Abrir com a régua', 'silencioso', 'go', 1], ['smash', 'Quebrar o vidro', 'rápido, mas o alarme toca', '', 2], ['exit', 'Desistir', '', 'x']], 0);
   },
-  level_(v) { return v.spec.price >= 12000 ? 3 : v.spec.price >= 4800 ? 2 : 1; },        // carro mais caro, trava mais difícil
+  level_(v) { return v.spec.price >= 18000 ? 3 : v.spec.price >= 7200 ? 2 : 1; },        // carro mais caro, trava mais difícil
   // encosta o personagem na porta
   stand() {
     const p = Game.player, v = this.v, lx = (p.x - v.x) * Math.cos(v.h) - (p.z - v.z) * Math.sin(v.h);
@@ -6141,7 +6148,7 @@ const INSIDE = {
 };
 const foodMenu = (place, kind) => place.menu || (kind === 'hosp' ? [['Tratamento completo', 'Vida cheia', 80, 100]]
   : kind === 'posto' ? [['Salgado e suco', '+30 de vida', 15, 30], ['Marmita de estrada', 'Vida cheia', 40, 100]]
-  : kind === 'market' ? [['Biscoito e refri', '+20 de vida', 8, 20], ['Sanduíche natural', '+35 de vida', 16, 35], ['Cesta reforçada', 'Vida cheia', 50, 100]]
+  : kind === 'market' ? [['Biscoito e refri', '+20 de vida', 8, 20], ['Sanduíche natural', '+35 de vida', 16, 35], ['Cesta reforçada', 'Vida cheia', 50, 100], ['Compras para casa', '+6 refeições na geladeira', 60, 0, 'estoque']]
   : [['X-burger', '+40 de vida', 20, 40], ['Combo caprichado', 'Vida cheia', 45, 100]]);
 
 const Interior = {
@@ -6163,7 +6170,7 @@ body.inside [data-btn="attack"],body.inside [data-btn="dodge"],body.inside [data
 
   // ----- entrar e sair -----
   enter(id) {
-    const p = Game.player, q = World.places[id], kind = this.kindOf(id), cfg = INSIDE[kind];
+    const p = Game.player, q = World.places[id], kind = this.forceKind || this.kindOf(id), cfg = INSIDE[kind];
     this.out = { x: p.x, z: p.z, h: p.h, yaw: Main.cam.yaw, pitch: Main.cam.pitch };
     Object.assign(this, { on: true, id, kind, cfg, q, focus: null, section: null, back: null, eatT: 0, active: null });
     this.build();
@@ -6188,7 +6195,7 @@ body.inside [data-btn="attack"],body.inside [data-btn="dodge"],body.inside [data
   reset() {
     this.on = false; this.focus = this.section = this.back = this.active = null; this.eatT = 0;
     const p = Game.player; if (p) { p.sitting = false; p.eatT = 0; }
-    Casa.reset();
+    Casa.reset(); Academia.reset(); Cozinha.reset();
     document.body.classList.remove('inside');
   },
   // leva o personagem a um lugar com boa visão nas telas de roupa e cabelo
@@ -6230,6 +6237,8 @@ body.inside [data-btn="attack"],body.inside [data-btn="dodge"],body.inside [data
     const backCounter = () => { counter(0, D - 2.7, 6, shade(wall, .62)); this.solids.push({ x0: X - 3, x1: X + 3, z0: D - 2.7, z1: D }); box(2, 1.14, D - 2.7, .6, .35, .45, '#2a2d38'); box(2, 1.49, D - 2.62, .45, .3, .06, '#7fd8ff', 2); };
 
     if (cfg.house) Casa.build({ mb, box, solid, block, stand, C, X, W, D, hw, cfg, id });
+    else if (kind === 'cozinha') Cozinha.build({ mb, box, solid, block, stand, person, C, X, W, D, hw, cfg, id });
+    else if (kind === 'academia') Academia.build({ mb, box, solid, block, stand, person, plant, C, X, W, D, hw, cfg, id });
     else if (kind === 'guns') {
       backCounter(); seller(-.6, D - 1.6, 'Armeiro', { top: 'colete', topColor: '#3d4a2f', beard: 'barba', hat: 'bone', hatColor: '#23282f' });
       for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { block(s * (hw - .85), 2 + i * 2.15, 1.2, .9, 1.5, '#3b3128'); box(s * (hw - .85), .9, 2 + i * 2.15, 1.3, .06, 1.6, '#d9d3c4'); box(s * (hw - .85), .96, 2 + i * 2.15, 1.05, .012, 1.35, cfg.trim, 2); box(s * (hw - .85), .975, 2 + i * 2.15, .95, .01, 1.25, '#f1ece0'); box(s * (hw - .05), 1.5, 2 + i * 2.15, .08, 1.5, 1.5, '#26301f'); }
@@ -6327,7 +6336,8 @@ body.inside [data-btn="attack"],body.inside [data-btn="dodge"],body.inside [data
     this.focus = this.section = null;
     cam.yaw = clamp(cam.yaw - Input.mx * (document.pointerLockElement ? .0022 : .0034), -.75, .75);
     if (H.KeyE || H.KeyF || H.T_action || H.Enter) { const i = this.interaction(); if (i) i.fn(); if (!this.on || Game.mode !== 'play') return; }
-    const busy = Casa.update(dt); Cachorro.dentro(dt);
+    const busy = Casa.update(dt) | Academia.update(dt) | Cozinha.update(dt); Cachorro.dentro(dt);
+    if (Cozinha.fim) return this.exit();
     const mv = Input.move(), fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw);
     if (mv.mag > .12 && !busy && !(this.eatT > .5)) {
       let dx = fx * mv.y - fz * mv.x, dz = fz * mv.y + fx * mv.x; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
@@ -6339,7 +6349,7 @@ body.inside [data-btn="attack"],body.inside [data-btn="dodge"],body.inside [data
     if (!busy) this.collide(p);
     const moved = Math.hypot(p.x - p.px, p.z - p.pz);
     if (dt > 0) { p.moving = lerp(p.moving, moved / dt, Math.min(1, dt * 12)); p.phase += moved * lerp(2.5, 1.75, clamp((p.moving - 1.5) / 3, 0, 1)); }
-    p.px = p.x; p.pz = p.z; if (!busy) p.y = 0;
+    p.px = p.x; p.pz = p.z; if (!busy) p.y = 0; Academia.post(dt);
     p.cool -= dt; p.aim = 0;
     if (this.eatT > 0 && !cfg.house) { this.eatT -= dt; p.eatT = Math.max(0, this.eatT); }
     stepAnim(p, dt);
@@ -6381,6 +6391,7 @@ body.inside [data-btn="attack"],body.inside [data-btn="dodge"],body.inside [data
     if (s.type === 'vest') return p.armor >= 100 ? { name: 'Colete à prova de balas', owned: 'O seu está inteiro' } : { name: 'Colete à prova de balas', cost: this.price(400), verb: 'Comprar', get: () => { p.armor = 100; return 'Colete vestido'; } };
     if (s.type === 'eat') {
       const m = s.m;
+      if (m[4] === 'estoque') { const n = Vida.estoque(); return n >= 18 ? { name: m[0], owned: 'Sua geladeira está cheia' } : { name: `${m[0]} · você tem ${n}`, short: m[0], cost: m[2], verb: 'Comprar', get: () => { Vida.estoque(6); Main.save(); return `Compras guardadas: ${Vida.estoque()} refeições em casa`; } }; }
       if (p.hp >= 100 && (this.kind === 'hosp' || S.vida.fome >= 90)) return { name: m[0], owned: this.kind === 'hosp' ? 'Você está bem' : 'Sem fome (barriga cheia)' };
       return { name: `${m[0]} · ${m[1]}`, short: m[0], cost: m[2], verb: this.kind === 'hosp' ? 'Pagar' : 'Comprar', get: () => { p.hp = Math.min(100, p.hp + m[3]); if (this.kind !== 'hosp') { Vida.eat(m[3]); this.eatT = 1.8; p.eatT = 1.8; } else this.fade(); return this.kind === 'hosp' ? 'Tratado. Vida cheia' : `Vida: ${Math.round(p.hp)}%`; } };
     }
@@ -6396,7 +6407,10 @@ body.inside [data-btn="attack"],body.inside [data-btn="dodge"],body.inside [data
   interaction() {
     const p = Game.player, s = this.nearest();
     if (this.cfg.house && Casa.act) return Casa.actInteraction();
+    if (Academia.ses) return Academia.interacaoSessao();
     if (s) {
+      if (s.type === 'passe' || s.type === 'gym') return Academia.interacao(s);
+      if (s.type === 'ing') return Cozinha.interacao(s);
       if (s.type === 'home') return Casa.interaction(s);
       if (s.type === 'wear') return { label: `Ver: ${s.name}`, btn: 'VER', fn: () => { this.active = s; this.section = s.sec; this.pose(); UI.openShop(this.id); } };
       if (s.type === 'cut') return { label: 'Sentar para cortar o cabelo', btn: 'SENTAR', fn: () => { this.active = s; this.pose(); UI.openShop(this.id); } };
@@ -6457,6 +6471,8 @@ ${own ? '' : `<h3>Cor</h3>${swatches('paintc', 'c', CARCOL, s.v.color)}`}
     if (show) show.h = Game.t * .5;
     else for (const a of [p, ...this.people]) { drawActor(a, true); if (!a.sitting && !a.lying) shadow(a.x, a.z, .55); }
     if (sky) Casa.render(sky);
+    if (this.kind === 'academia') Academia.render();
+    if (this.kind === 'cozinha') Cozinha.render();
     if (!show && !(Game.mode === 'shop' && this.focus)) Cachorro.draw();
     for (const v of this.cars) if (!show || v === show) { drawVehicle(v, true); shadow(v.x, v.z, v.spec.bike ? .8 : 2); }
     for (const s of this.stands) {
@@ -6464,7 +6480,7 @@ ${own ? '' : `<h3>Cor</h3>${swatches('paintc', 'c', CARCOL, s.v.color)}`}
       if (s.type === 'weapon' || s.type === 'vest') this.drawGun(s, on);
       else if (s.type === 'eat') this.drawFood(s, on);
     }
-    if (Game.mode === 'play' && !Casa.act) for (const s of this.stands) {
+    if (Game.mode === 'play' && !Casa.act && !Academia.ses) for (const s of this.stands) {
       const on = s === this.active;
       G.reset(); G.t(s.circle ? s.ix : s.x, .04, s.z);
       G.disc(0, 0, 0, s.circle ? s.r - 1 : on ? .75 + Math.sin(T * 6) * .06 : .45, hex(this.cfg.trim), on ? .42 : s.circle ? 0 : .22, true);
@@ -6489,11 +6505,14 @@ ${own ? '' : `<h3>Cor</h3>${swatches('paintc', 'c', CARCOL, s.v.color)}`}
     else if (this.id === 'sorvete') for (let i = 0; i <= s.i; i++) { const x = (i - s.i / 2) * .32; G.cube(x, .12, 0, .14, .24, .14, H('#e0a054')); G.cube(x, .32, 0, .26, .18, .26, H(['#ff8fc0', '#9fe0c0'][i % 2])); G.cube(x, .47, 0, .18, .14, .18, H(['#fff1c8', '#ff8fc0'][i % 2])); }
     else if (this.kind === 'food') { if (!s.i) burger(0); else { burger(-.2); G.cube(.22, .2, -.08, .18, .38, .18, H('#e0224a')); G.cube(.24, .45, -.08, .03, .16, .03, H('#ffffff')); G.cube(.18, .1, .16, .2, .18, .1, H('#d6451f')); for (let k = 0; k < 4; k++) G.cube(.12 + k * .045, .26, .16, .03, .18, .03, H('#ffd24a')); } }
     else if (!s.i) { G.cube(-.16, .14, 0, .28, .24, .16, H('#f2b705')); G.cube(.18, .2, 0, .18, .38, .18, H('#3b7fb8')); }
+    else if (s.m[4] === 'estoque') { G.cube(-.12, .2, 0, .34, .4, .26, H('#c9965a')); G.cube(.2, .17, .02, .26, .34, .24, H('#d9a96c')); G.cube(-.12, .46, 0, .3, .1, .22, H('#4fb04c')); G.cube(.2, .38, .02, .12, .16, .12, H('#e0506a')); G.cube(-.12, .2, .14, .2, .14, .02, H('#fff1c8')); }
     else if (s.i === 1) { G.cube(0, .1, 0, .46, .1, .34, H('#e8c27a')); G.cube(0, .18, 0, .5, .07, .36, H('#4fb04c')); G.cube(0, .27, 0, .46, .1, .34, H('#e8c27a')); }
     else { G.cube(0, .14, 0, .56, .26, .4, H('#8a5a34')); G.cube(-.15, .34, 0, .18, .2, .18, H('#e0506a')); G.cube(.05, .38, .05, .16, .3, .16, H('#4fa87c')); G.cube(.2, .32, -.05, .16, .16, .16, H('#f2b705')); }
   },
   overlay(g, ui) {
     if (Game.mode !== 'play' || Casa.act) return;
+    if (Academia.ses) return Academia.overlay(g, ui);
+    if (Cozinha.ses) Cozinha.overlay(g, ui);
     const p = Game.player;
     g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const s of this.stands) {
@@ -6598,8 +6617,9 @@ const Casa = {
     if (a === 'bed') return { label: Missions.cur ? 'Cama: termine a missão antes' : `Dormir ${S.time >= 6 && S.time < 18 ? 'até a noite' : 'até de manhã'}`, btn: 'DORMIR', fn: () => this.sleep(s) };
     if (a === 'ward') return { label: 'Abrir guarda-roupa', btn: 'ABRIR', fn: () => UI.openShop('wardrobe') };
     if (a === 'save') return { label: 'Salvar o jogo', btn: 'SALVAR', fn: () => { Main.save(); p.h = -PI / 2; this.act = { k: 'save', t: 0 }; p.picking = true; Sfx.play('ui'); UI.toast('Jogo salvo', 'good'); } };
-    if (a === 'fridge') return p.hp >= 100 && S.vida.fome >= 90 ? { label: 'Geladeira: sem fome', btn: 'OK', fn: () => { Sfx.play('deny'); UI.toast('Sua barriga está cheia'); } }
-      : { label: 'Comer alguma coisa', btn: 'COMER', fn: () => { p.h = Math.atan2(this.fridge.x - p.x, this.fridge.z - p.z); this.act = { k: 'fridge', t: 0 }; Sfx.play('ui'); } };
+    if (a === 'fridge') return Vida.estoque() <= 0 ? { label: 'Geladeira vazia: compre comida no mercadinho', btn: 'OK', fn: () => { Sfx.play('deny'); UI.toast('Não tem mais comida em casa. Vá ao mercadinho', 'bad'); } }
+      : p.hp >= 100 && S.vida.fome >= 90 ? { label: `Geladeira: sem fome (${Vida.estoque()} refeições)`, btn: 'OK', fn: () => { Sfx.play('deny'); UI.toast('Sua barriga está cheia'); } }
+      : { label: `Comer alguma coisa · restam ${Vida.estoque()}`, btn: 'COMER', fn: () => { p.h = Math.atan2(this.fridge.x - p.x, this.fridge.z - p.z); this.act = { k: 'fridge', t: 0 }; Sfx.play('ui'); } };
     if (a === 'tv') return { label: 'Sentar e ver TV', btn: 'SENTAR', fn: () => { this.act = { k: 'tv', t: 0, back: { x: p.x, z: p.z } }; Object.assign(p, { x: s.sit.x, z: s.sit.z, px: s.sit.x, pz: s.sit.z, h: 0, y: -.3, sitting: true, moving: 0 }); Sfx.play('ui'); } };
     return { label: 'Abrir garagem', btn: 'ABRIR', fn: () => UI.house(Interior.id) };
   },
@@ -6626,7 +6646,7 @@ const Casa = {
       if (at(1.9)) { Main.sleep(); UI.toast(S.time > 18 ? 'Você descansou até a noite' : 'Bom dia! Você dormiu bem', 'good'); }
       if (a.t >= 3.3) this.stop();
     } else if (a.k === 'fridge') {
-      if (at(.75)) { Interior.eatT = p.eatT = 1.7; p.hp = 100; p.stam = 100; p.tired = false; S.vida.fome = 100; Sfx.play('pickup'); Main.save(); }
+      if (at(.75)) { Vida.estoque(-1); Interior.eatT = p.eatT = 1.7; p.hp = 100; p.stam = 100; p.tired = false; S.vida.fome = 100; Sfx.play('pickup'); Main.save(); }
       if (a.t > .75) { Interior.eatT -= dt; p.eatT = Math.max(0, Interior.eatT); p.h += clamp(angDiff(PI, p.h), -dt * 6, dt * 6); }   // vira para a sala enquanto come
       if (a.t >= 2.5) { p.eatT = Interior.eatT = 0; this.stop(); }
     } else if (a.k === 'save') { if (a.t >= 1.1) this.stop(); }
@@ -6679,7 +6699,7 @@ const Casa = {
     }
     if (this.act && this.act.k === 'fridge') {                  // a porta abre, aparece a luz e depois fecha
       const t = this.act.t, o = ramp(t, 0, .4) * (1 - ramp(t, 1.1, 1.6)), f = this.fridge;
-      if (o > .02) { G.reset(); G.cube(f.x, .85, f.z - .015, 1.05, 1.35, .01, H('#fff6d0'), 1); for (const [dx, dy, col] of [[-.25, .55, '#e0224a'], [.2, .55, '#3aa455'], [0, 1.05, '#f2b705']]) G.cube(f.x + dx, dy, f.z - .04, .25, .22, .03, H(col), 1);
+      if (o > .02) { G.reset(); G.cube(f.x, .85, f.z - .015, 1.05, 1.35, .01, H('#fff6d0'), 1); const resta = Vida.estoque() + 1; for (const [dx, dy, col] of [[-.25, .55, '#e0224a'], [.2, .55, '#3aa455'], [0, 1.05, '#f2b705']].slice(0, Math.min(3, Math.ceil(resta / 2)))) G.cube(f.x + dx, dy, f.z - .04, .25, .22, .03, H(col), 1);
         G.reset(); G.t(f.x + .56, .85, f.z - .05); G.ry(-o * 1.9); G.cube(-.56, 0, 0, 1.12, 1.4, .09, H('#dde2ea')); }
     }
     if (this.fish) {
@@ -6702,7 +6722,7 @@ const SPOTS = [
   // bairros novos
   { id: 'sorvete', ch: 'L', col: '#ffb347', label: 'Sorveteria' }, { id: 'surf', ch: 'R', col: '#7fe3d8', label: 'Roupas' }, { id: 'clinica', ch: '+', col: '#ff6b78', label: 'Clínica' },
   { id: 'arsenal', ch: 'A', col: '#ff8a3c', label: 'Armas' }, { id: 'funilaria', ch: 'P', col: '#c08bff', label: 'Pintura' }, { id: 'hangar', ch: 'C', col: '#7aa8ff', label: 'Hangar Turbo' },
-  { id: 'salao', ch: 'B', col: '#ff9ac0', label: 'Barbearia' }, { id: 'quiosque', ch: 'L', col: '#ffb347', label: 'Quiosque' }, { id: 'casa', ch: 'H', col: '#c9c9c9', label: 'Imóvel' }, { id: 'posto', ch: 'G', col: '#ffe14d', label: 'Posto Sol' }
+  { id: 'salao', ch: 'B', col: '#ff9ac0', label: 'Barbearia' }, { id: 'quiosque', ch: 'L', col: '#ffb347', label: 'Quiosque' }, { id: 'casa', ch: 'H', col: '#c9c9c9', label: 'Imóvel' }, { id: 'posto', ch: 'G', col: '#ffe14d', label: 'Posto Sol' }, { id: 'academia', ch: 'F', col: '#ff9d5c', label: 'Academia' }
 ];
 
 const UI = {
@@ -6810,7 +6830,9 @@ const UI = {
   overlay(cam) {
     const g = this.fctx, p = Game.player; g.clearRect(0, 0, this.W, this.H);
     if (Game.mode !== 'play') return;
+    if (Scan.on && (Interior.on || p.dead)) Scan.fechar();
     if (Interior.on) return Interior.overlay(g, this);
+    if (Scan.on) Scan.draw(g, this, cam);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     let boss = null;
     for (const a of Game.actors) {
@@ -6860,7 +6882,6 @@ const UI = {
       const s = this.project(d.at.x, groundY(d.at.x, d.at.z) + 4.4, d.at.z); if (!s) continue;
       this.tag(g, s, d.title, missionColor(d));
     }
-    if (!M && Vida.gym && dist(p.x, p.z, Vida.gym.x, Vida.gym.z) < 30) { const s = this.project(Vida.gym.x, groundY(Vida.gym.x, Vida.gym.z) + 4.4, Vida.gym.z); if (s) this.tag(g, s, 'Academia', '#ff9d5c'); }
     for (const sp of SPOTS) {
       const q = World.places[sp.id]; if (dist(p.x, p.z, q.x, q.z) > 16) continue;
       const s = this.project(q.x, 3.1, q.z); if (s) this.tag(g, s, q.name, sp.col);
@@ -6913,7 +6934,6 @@ const UI = {
     if (!M) for (const d of Missions.available()) out.push({ x: d.at.x, z: d.at.z, ch: d.plan ? 'X' : d.legal ? 'E' : d.job ? '$' : '!', col: missionColor(d), label: d.title, big: !d.job && !d.side, edge: !d.job && !d.side });
     else { const t = M.step.target(M); if (t) out.push({ x: t.x, z: t.z, ch: '★', col: '#ffd21f', big: true, edge: true, label: 'Objetivo' }); for (const a of M.actors) if (!a.dead) out.push({ x: a.x, z: a.z, dot: '#ff4757' }); }
     for (const r of RAMPAS) out.push({ x: r.x, z: r.z, ch: '»', col: S.saltos && S.saltos[r.id] ? '#8d96a6' : '#ffffff', label: 'Rampa de salto' });
-    if (!M && Vida.gym) out.push({ x: Vida.gym.x, z: Vida.gym.z, ch: 'F', col: '#ff9d5c', label: 'Academia' });
     if (Social.com && !Social.com.a.car) out.push({ x: Social.com.a.x, z: Social.com.a.z, dot: '#ff7ab8', r: 7 });
     const dog = Cachorro.d; if (dog && !dog.car) out.push({ x: dog.x, z: dog.z, dot: '#e0a04a', r: 6 });
     if (this.waypoint) out.push({ x: this.waypoint.x, z: this.waypoint.z, ch: '◆', col: '#ff5fd2', big: true, edge: true, label: 'Marcação' });
@@ -7027,7 +7047,7 @@ Object.assign(UI, {
       const menu = foodMenu(place, kind);
       const med = kind === 'hosp', full = p.hp >= 100 && (med || S.vida.fome >= 90);
       body = `<p class="note">Sua vida: ${Math.round(p.hp)}%${med ? '' : ` · Comida: ${Math.round(S.vida.fome)}%`}</p><ul class="list">` + menu.map((m, i) => row(m[0], m[1], btn(fmt(m[2]), 'eat', i, 'buy', full || S.money < m[2]))).join('') + '</ul>';
-      on.eat = i => { const m = menu[i]; if (pay(m[2])) { p.hp = Math.min(100, p.hp + m[3]); if (!med) Vida.eat(m[3]); redo(); } };
+      on.eat = i => { const m = menu[i]; if (m[4] === 'estoque') { if (pay(m[2])) { Vida.estoque(6); redo(); } return; } if (pay(m[2])) { p.hp = Math.min(100, p.hp + m[3]); if (!med) Vida.eat(m[3]); redo(); } };
     } else if (kind === 'posto') {
       const v = p.car;
       body = '<ul class="list">' + row('Consertar o veículo', `Estado: ${Math.round(v.hp / v.spec.hp * 100)}%`, btn(fmt(120), 'fix', '', 'buy', v.hp >= v.spec.hp || S.money < 120)) + '</ul>';
@@ -7082,7 +7102,7 @@ Object.assign(UI, {
     this.on = on;
   },
   property(id) {
-    const info = { apto: [15000, 'Um apartamento no centro norte. Vira ponto de retorno, com garagem e guarda-roupa.'], cob: [60000, 'Cobertura na torre mais alta. Rende $500 por dia no jogo.'], casa: [35000, 'Casa de praia na Ilha Coral, com garagem e guarda-roupa. Rende $250 por dia no jogo.'] }[id];
+    const info = { apto: [30000, 'Um apartamento no centro norte. Vira ponto de retorno, com garagem e guarda-roupa.'], cob: [140000, 'Cobertura na torre mais alta. Rende $700 por dia no jogo.'], casa: [70000, 'Casa de praia na Ilha Coral, com garagem e guarda-roupa. Rende $350 por dia no jogo.'] }[id];
     if (S.houses.includes(id)) return Interior.enter(id);
     Game.mode = 'shop'; this.shopId = id;
     this.screen(`<div class="card small"><header><h2>${World.places[id].name}</h2><b class="cash">${fmt(S.money)}</b></header><p>${info[1]}</p><div class="menu">${btn(`Comprar por ${fmt(info[0])}`, 'buy', '', 'gold', S.money < info[0])}${btn('Sair', 'leave')}</div></div>`, 'center');
@@ -7141,7 +7161,7 @@ Object.assign(UI, {
 });
 
 // ===== Vida honesta: empregos sem crime, carreira, fome, energia, ficha limpa e academia =====
-function newVida() { return { fome: 100, sono: 100, forca: 0, treinoDia: 0, carreira: {}, limpo: 0, crimeHoje: false, trabalhouHoje: false, ganhos: 0 }; }
+function newVida() { return { estoque: 4, fome: 100, sono: 100, forca: 0, treinoDia: 0, carreira: {}, limpo: 0, crimeHoje: false, trabalhouHoje: false, ganhos: 0 }; }
 const LEGAL_COL = '#b6ff3d';
 const CARGOS = ['Novato', 'Aprendiz', 'Profissional', 'Experiente', 'Especialista', 'Mestre'];
 const PROMO = [0, 2, 4, 7, 10, 14];                       // turnos concluídos para chegar a cada nível
@@ -7164,6 +7184,8 @@ const Vida = {
     const after = this.level(id);
     return { pay, text: extras.join(' · ') + (after > before ? `<br>PROMOÇÃO: agora você é ${CARGOS[after]}` : '') };
   },
+  // refeições na geladeira de casa (saves antigos começam com 4)
+  estoque(add = 0) { const V = S.vida; if (V.estoque === undefined) V.estoque = 4; if (add) V.estoque = clamp(V.estoque + add, 0, 18); return V.estoque; },
   eat(heal) { S.vida.fome = Math.min(100, S.vida.fome + 20 + heal * .8); },
   rest() { S.vida.sono = 100; S.vida.fome = Math.max(30, S.vida.fome - 20); },
   crime() { const V = S.vida; V.crimeHoje = true; V.limpo = 0; if (Missions.cur && Missions.cur.def.legal) Missions.cur.fired = true; },
@@ -7203,27 +7225,10 @@ const Vida = {
 .mini header{grid-column:1/-1}.mini canvas{grid-column:1;grid-row:2 / span 2;max-width:100%;max-height:calc(100vh - 96px);height:auto;align-self:center}.mini p{grid-column:2;grid-row:2}.mbtns{grid-column:2;grid-row:3;grid-template-columns:1fr 1fr;align-content:center}.mbtns button{min-height:42px}.mbtns button.go{min-height:84px}}
 .meter{display:block;height:8px;margin-top:5px;background:#ffffff22;width:min(260px,60vw)}.meter i{display:block;height:100%;background:var(--money)}.meter i.low{background:#ffb347}`;
     document.head.appendChild(css);
-    // academia ao ar livre na Praia Rosa
-    const taken = Object.values(Missions.defs).map(d => d.at);
-    this.gym = legalSpot({ x: World.places.surf.x, z: World.places.surf.z - 40 }, taken);
+    this.gym = { x: World.places.academia.x, z: World.places.academia.z };      // porta da Academia Pump (ponto de encontro dos treinos juntos)
   },
-  // ----- academia -----
-  interaction() {
-    const p = Game.player, g = this.gym; if (p.car || Missions.cur || !g || dist(p.x, p.z, g.x, g.z) > 2.8) return null;
-    return { label: 'Academia: treinar · $40', btn: 'TREINAR', fn: () => {
-      const V = S.vida;
-      const no = V.forca >= 10 ? 'Seu físico já está no máximo' : V.treinoDia === S.day ? 'Você já treinou hoje. Volte amanhã' : V.fome < 20 ? 'Coma alguma coisa antes de treinar' : S.money < 40 ? 'Dinheiro insuficiente' : '';
-      if (no) { Sfx.play('deny'); UI.toast(no, 'bad'); return; }
-      Money.spend(40); Mini.open('treino');
-    } };
-  },
-  draw() {
-    const g = this.gym; if (!g || Missions.cur) return;
-    const col = hex('#ff9d5c');
-    G.reset(); G.t(g.x, groundY(g.x, g.z), g.z); G.disc(0, .05, 0, 1.4, col, .32, true);
-    G.ry(Game.t * 1.2); const y = 3.3 + Math.sin(Game.t * 2) * .2;       // haltere girando
-    G.cube(0, y, 0, 1.1, .12, .12, hex('#c9d0d8'), 1); for (const s of [-1, 1]) { G.cube(s * .5, y, 0, .18, .55, .55, col, 1); G.cube(s * .68, y, 0, .14, .38, .38, col, 1); }
-  }
+  interaction() { return null; },
+  draw() {}
 };
 
 // ponto de calçada livre perto de um lugar, sem tampar lojas nem outros marcadores
@@ -7591,7 +7596,7 @@ Object.assign(UI, {
       return row(d.title, `${CARGOS[l]} · ${n} ${n === 1 ? 'turno' : 'turnos'}${next ? ` · promoção em ${next - n}` : ''} · salário +${l * 12}%`, btn('Marcar', 'mark', d.id, 'buy'));
     }).join('');
     this.screen(`<div class="card"><header><h2>Minha vida</h2><b class="cash">${fmt(S.money)}</b></header><div class="scroll">
-<ul class="list">${bar('Comida', V.fome, 'Coma em lanchonetes, mercadinho ou na geladeira de casa')}${bar('Energia', V.sono, 'Durma na cama de casa')}${bar('Físico', V.forca * 10, `Treine na academia da Praia Rosa (nível ${V.forca}/10)`)}</ul>
+<ul class="list">${bar('Comida', V.fome, `Geladeira de casa: ${Vida.estoque()} ${Vida.estoque() === 1 ? 'refeição' : 'refeições'}. Reponha no mercadinho`)}${bar('Energia', V.sono, 'Durma na cama de casa')}${bar('Físico', V.forca * 10, `Treine na academia da Praia Rosa (nível ${V.forca}/10)`)}</ul>
 <p class="note">${Vida.fit() ? 'Você está disposto: +15% em cada salário.' : 'Coma e durma bem (acima de 60%) para ganhar +15% nos salários.'}<br>Ficha limpa: ${V.limpo} ${V.limpo === 1 ? 'dia' : 'dias'} (+${Math.min(5, V.limpo) * 5}% no salário). Trabalhe e passe o dia sem crimes para ganhar o bônus de cidadão.<br>Ganho com trabalho honesto: ${fmt(V.ganhos)}</p>
 <h3>Empregos</h3><ul class="list">${jobs}</ul></div><footer>${btn('Voltar', 'leave', '', 'gold')}</footer></div>`, 'center');
     this.on = {
@@ -7650,7 +7655,7 @@ body.inside #phonebtn{display:none}
       : this['app_' + app]();
     UI.screen(`<div class="fone${still ? ' still' : ''}"><div class="fbar"><span>${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}</span><i></i><b>${fmt(S.money)}</b></div>${meta ? `<h2>${meta[1]}</h2>` : ''}<div class="scroll">${body}</div><div class="ffoot">${app === 'home' ? btn('Guardar', 'leave', '', 'gold') : btn('Voltar', 'home')}</div></div>`, 'fonescr', same);
     UI.on = {
-      app: id => { Sfx.play('ui'); Social.sel = Social.sure = null; if (id === 'map') return UI.bigMap(); if (id === 'life') return UI.vida('phone'); this.show(id); },
+      app: id => { Sfx.play('ui'); Social.sel = Social.sure = null; if (id === 'scan') return Scan.abrir(); if (id === 'map') return UI.bigMap(); if (id === 'life') return UI.vida('phone'); this.show(id); },
       home: () => { Sfx.play('ui'); this.show('home'); },
       leave: () => this.close(),
       gps: id => this.setGps(id), call: i => this.callCar(+i), ride: id => this.ride(id), eat: i => this.buyFood(+i)
@@ -7706,7 +7711,6 @@ body.inside #phonebtn{display:none}
       out.push({ id: s.id, name: q.name, x: q.x, z: q.z, house });
     }
     for (const d of Object.values(Missions.defs)) if (d.legal) out.push({ id: 'job:' + d.id, name: `Emprego: ${d.title}`, x: d.at.x, z: d.at.z });
-    if (Vida.gym) out.push({ id: 'gym', name: 'Academia', x: Vida.gym.x, z: Vida.gym.z });
     return out;
   },
   fare(q) { return Math.round(15 + dist(Game.player.x, Game.player.z, q.x, q.z) * .12); },
@@ -7801,11 +7805,11 @@ const PLANO = [
     ['nao', 'Sem colete', 0, 'Vai só com a coragem.'],
     ['sim', 'Com colete', 250, 'Protege dos primeiros tiros.']]]
 ];
-const CHOKE = .8, COFRE_MAX = 15000, COFRE_RITMO = 600, COFRE_SENSOR = 6000, BONUS_LIMPO = 3000;
+const CHOKE = .8, COFRE_MAX = 7000, COFRE_RITMO = 280, COFRE_SENSOR = 3200, BONUS_LIMPO = 800;
 
 function bankJob(others) {
   const B = World.places.bank, taken = Object.values(others).map(d => d.at);
-  return { golpe: { id: 'golpe', job: true, plan: true, cool: 420, title: 'Assalto ao Banco', who: 'Nina', at: legalSpot({ x: B.x - 26, z: B.z + 20 }, taken), reward: 0,
+  return { golpe: { id: 'golpe', job: true, plan: true, cool: 1500, title: 'Assalto ao Banco', who: 'Nina', at: legalSpot({ x: B.x - 26, z: B.z + 20 }, taken), reward: 0,
     brief: 'Plano fechado. Entra no banco, abre o cofre, pega o que der e traz o dinheiro aqui sem polícia atrás.', steps: M => Golpe.steps(M) } };
 }
 
@@ -9766,6 +9770,435 @@ const Rotina = {
     return null;
   }
 };
+// ===== Scanner de veículos (app do celular) =====
+// Aponte a câmera para um carro, moto ou barco: o celular trava no alvo, escaneia e mostra a ficha dele.
+const CATEGORIA = { hatch: 'Compacto', sedan: 'Sedã', pickup: 'Picape', muscle: 'Muscle car', sport: 'Esportivo', hyper: 'Superesportivo', buggy: 'Buggy', suv: 'SUV 4x4', van: 'Furgão', cabrio: 'Conversível', monster: 'Monster truck', limo: 'Limusine', truck: 'Caminhão', ambulance: 'Ambulância', classic: 'Clássico', moto: 'Moto', superbike: 'Moto esportiva', scooter: 'Lambreta', chopper: 'Moto custom', taxi: 'Táxi', police: 'Viatura', swat: 'Blindado', army: 'Militar' };
+
+PHONE_APPS.splice(PHONE_APPS.length - 1, 0, ['scan', 'Scanner', '#35e6ff', '<path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 12h8M12 8v8"/>']);
+
+const Scan = {
+  on: false, alvo: null, prog: 0, perdido: 0, ultimo: 0, novo: false, btn: null,
+  init() {
+    const b = this.btn = document.createElement('button'); b.type = 'button'; b.id = 'scanx'; b.textContent = 'FECHAR SCANNER';
+    b.style.cssText = 'position:absolute;top:calc(var(--maptop,16px) + 4px);left:50%;transform:translateX(-50%);display:none;padding:8px 16px;border:2px solid #35e6ff;border-radius:10px;background:rgba(8,14,20,.8);color:#35e6ff;font:800 15px "Barlow Condensed",sans-serif;letter-spacing:.08em;pointer-events:auto;touch-action:manipulation;z-index:6';
+    $('hud').appendChild(b); b.addEventListener('click', () => { this.fechar(); b.blur(); });
+  },
+  abrir() {
+    Phone.close();
+    if (this.on) return this.fechar();
+    Object.assign(this, { on: true, alvo: null, prog: 0, perdido: 0, ultimo: Game.t });
+    this.btn.style.display = 'block'; Sfx.play('ui'); UI.toast('Aponte a câmera para um veículo', 'good');
+  },
+  fechar() { if (!this.on) return; this.on = false; this.alvo = null; this.btn.style.display = 'none'; Sfx.play('ui'); },
+  nome(v) { const s = v.spec; return CATEGORIA[v.type] || (s.boat ? 'Embarcação' : s.bike ? 'Moto' : 'Veículo'); },
+  // procura o veículo mais perto do centro da tela
+  procurar(ui, cam) {
+    const p = Game.player; let best = null, bd = 1e9;
+    for (const v of Game.vehicles) {
+      if (v === p.car || v.remove || v.wreck && v.burnT > 0 || dist(v.x, v.z, p.x, p.z) > 46) continue;
+      const s = ui.project(v.x, (v.spec.top || 1.6) * .6, v.z); if (!s) continue;
+      const dx = s.x - ui.W / 2, dy = s.y - ui.H / 2, lim = Math.min(ui.W, ui.H) * .26;
+      if (Math.hypot(dx, dy) > lim || !World.los(cam.x, cam.z, v.x, v.z) && cam.y < 6) continue;
+      const sc = Math.hypot(dx, dy) + dist(v.x, v.z, p.x, p.z) * 2;
+      if (sc < bd) { bd = sc; best = { v, s }; }
+    }
+    return best;
+  },
+  // dificuldade da fechadura e situação do veículo
+  ficha(v) {
+    const s = v.spec, kmh = Math.round(s.max * 4.5), vel = Math.round(v.speed * 4.5);
+    const parado = !v.driver && !v.ai && v.speed < .5;
+    const situ = v.driver ? (v.driver === Game.player ? 'Com você' : 'Ocupado') : v.owned ? 'Seu' : v.ai && v.speed > 1 ? 'Em movimento' : v.parked ? 'Estacionado' : parado ? 'Parado' : 'Em movimento';
+    const tranca = v.owned || v.driver || !v.parked ? '—' : v.unlocked ? 'Destrancado' : ['', 'Trancado · fácil', 'Trancado · média', 'Trancado · difícil'][Heist.level_(v)];
+    return { nome: s.name, cat: this.nome(v), barras: [['Velocidade', kmh + ' km/h', s.max / 45], ['Arrancada', Math.round(s.acc / 24 * 10) / 10 * 10 + '/10', s.acc / 24], ['Resistência', Math.round(s.hp) + ' PV', s.hp / 400], ['Curvas', Math.round(s.turn / 3 * 10) + '/10', s.turn / 3]],
+      linhas: [['Agora', vel + ' km/h'], ['Estado', Math.round(clamp(v.hp / s.hp, 0, 1) * 100) + '%'], ['Valor', s.price ? fmt(s.price) : '—'], ['Situação', situ], ['Fechadura', tranca], ['Alarme', v.alarm > 0 ? 'Ativado' : 'Desativado'], ['Teto', s.open ? 'Aberto' : s.bike ? '—' : 'Fechado']] };
+  },
+  // chamado a cada quadro, por cima da cena
+  draw(g, ui, cam) {
+    const p = Game.player, T = Game.t, dt = clamp(T - this.ultimo, 0, .1); this.ultimo = T;
+    if (p.dead || p.car && p.car.spec.boat === undefined && false) return this.fechar();
+    const W = ui.W, H = ui.H, cx = W / 2, cy = H / 2, q = Math.min(W, H) * .26, ciano = '#35e6ff';
+    S.scans = S.scans || {};
+    // moldura da câmera
+    g.save(); g.lineWidth = 3; g.strokeStyle = 'rgba(53,230,255,.85)'; g.shadowColor = '#35e6ff'; g.shadowBlur = 8;
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.beginPath(); g.moveTo(cx + sx * q, cy + sy * (q - 26)); g.lineTo(cx + sx * q, cy + sy * q); g.lineTo(cx + sx * (q - 26), cy + sy * q); g.stroke(); }
+    g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx - 9, cy); g.lineTo(cx + 9, cy); g.moveTo(cx, cy - 9); g.lineTo(cx, cy + 9); g.stroke();
+    const t = this.procurar(ui, cam);
+    if (t && t.v === this.alvo) { this.prog = Math.min(1, this.prog + dt / .9); this.perdido = 0; }
+    else if (t) { this.alvo = t.v; this.prog = 0; this.perdido = 0; this.novo = false; }
+    else { this.perdido += dt; if (this.perdido > .7) { this.alvo = null; this.prog = 0; } }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const v = this.alvo;
+    if (!v) { g.shadowBlur = 0; g.font = '800 17px "Barlow Condensed",sans-serif'; g.fillStyle = 'rgba(8,14,20,.75)'; g.fillRect(cx - 120, cy + q + 10, 240, 26); g.fillStyle = ciano; g.fillText('APONTE PARA UM VEÍCULO', cx, cy + q + 23); g.restore(); return; }
+    const s = ui.project(v.x, (v.spec.top || 1.6) * .6, v.z), pronto = this.prog >= 1;
+    if (pronto && !S.scans[v.type]) { S.scans[v.type] = 1; this.novo = true; Sfx.play('pickup'); Main.save(); } else if (pronto && !this.beep) { this.beep = true; Sfx.play('ui'); }
+    if (!pronto) this.beep = false;
+    if (s) {                                    // colchetes em volta do alvo e anel de progresso
+      const r = clamp(2600 / s.w * (v.spec.len || 4) / 4.5, 34, 130);
+      g.strokeStyle = pronto ? '#6dff8f' : '#ffd21f'; g.shadowColor = g.strokeStyle; g.lineWidth = 3;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.beginPath(); g.moveTo(s.x + sx * r, s.y + sy * (r * .55 - 14)); g.lineTo(s.x + sx * r, s.y + sy * r * .55); g.lineTo(s.x + sx * (r - 16), s.y + sy * r * .55); g.stroke(); }
+      if (!pronto) { g.beginPath(); g.arc(s.x, s.y, 20, -PI / 2, -PI / 2 + TAU * this.prog); g.stroke(); }
+    }
+    g.shadowBlur = 0;
+    if (!pronto) { g.font = '800 17px "Barlow Condensed",sans-serif'; g.fillStyle = 'rgba(8,14,20,.75)'; g.fillRect(cx - 100, cy + q + 10, 200, 26); g.fillStyle = '#ffd21f'; g.fillText('ESCANEANDO... ' + Math.round(this.prog * 100) + '%', cx, cy + q + 23); g.restore(); return; }
+    // ficha do veículo
+    const f = this.ficha(v), small = W < 640 || H < 460, w = small ? 190 : 250, line = small ? 16 : 19, x0 = W - w - 12, h = (small ? 64 : 78) + f.barras.length * (small ? 22 : 27) + f.linhas.length * line + 28, y0 = clamp(cy - h / 2 + 30, 122, Math.max(122, H - h - 10));
+    g.fillStyle = 'rgba(8,14,22,.86)'; g.fillRect(x0, y0, w, h); g.fillStyle = ciano; g.fillRect(x0, y0, 4, h);
+    g.textAlign = 'left'; let y = y0 + 20;
+    g.font = `800 ${small ? 20 : 24}px "Barlow Condensed",sans-serif`; g.fillStyle = '#fff'; g.fillText(f.nome, x0 + 14, y);
+    if (this.novo) { g.font = '800 13px "Barlow Condensed",sans-serif'; g.fillStyle = '#6dff8f'; g.textAlign = 'right'; g.fillText('NOVO NO CATÁLOGO', x0 + w - 10, y); g.textAlign = 'left'; }
+    y += small ? 17 : 21; g.font = `700 ${small ? 14 : 16}px "Barlow Condensed",sans-serif`; g.fillStyle = '#9fe9f5'; g.fillText(f.cat.toUpperCase(), x0 + 14, y);
+    g.fillStyle = hex2css(v.color); g.fillRect(x0 + w - 28, y - 9, 16, 12); g.strokeStyle = '#ffffff66'; g.lineWidth = 1; g.strokeRect(x0 + w - 28, y - 9, 16, 12);
+    y += small ? 14 : 18;
+    for (const [nome, val, k] of f.barras) {
+      g.font = `700 ${small ? 13 : 15}px "Barlow Condensed",sans-serif`; g.fillStyle = '#d6dde8'; g.fillText(nome, x0 + 14, y); g.textAlign = 'right'; g.fillStyle = '#fff'; g.fillText(val, x0 + w - 12, y); g.textAlign = 'left';
+      g.fillStyle = '#ffffff22'; g.fillRect(x0 + 14, y + 7, w - 28, 5); g.fillStyle = ciano; g.fillRect(x0 + 14, y + 7, (w - 28) * clamp(k, .05, 1), 5); y += small ? 22 : 27;
+    }
+    y += 2;
+    for (const [nome, val] of f.linhas) {
+      g.font = `700 ${small ? 13 : 15}px "Barlow Condensed",sans-serif`; g.fillStyle = '#9aa6b8'; g.fillText(nome, x0 + 14, y);
+      g.textAlign = 'right'; g.fillStyle = /Trancado|Ativado/.test(val) ? '#ffb347' : '#fff'; g.fillText(val, x0 + w - 12, y); g.textAlign = 'left'; y += line;
+    }
+    const tot = Object.keys(VEHICLES).length, n = Object.keys(S.scans).length;
+    g.font = '700 13px "Barlow Condensed",sans-serif'; g.fillStyle = ciano; g.fillText(`Catálogo: ${n}/${tot} modelos escaneados`, x0 + 14, y0 + h - 12);
+    g.restore();
+  }
+};
+const hex2css = c => typeof c === 'string' ? c : `rgb(${c.map(k => Math.round(k * 255)).join(',')})`;
+// ===== Academia Pump: prédio com recepção e máquinas em 3D =====
+// Você paga o passe do dia, escolhe a máquina, e o personagem treina de verdade. Cada repetição é um aperto na hora certa.
+INSIDE.academia = { w: 20, d: 14, wall: '#4a3a6e', floor: ['#2d2a3a', '#363248'], trim: '#ff9d5c', hi: ['Bem-vindo à Pump! Passe do dia é na recepção.', 'Escolha uma máquina e bora treinar!'] };
+
+const PASSE_ACADEMIA = 40, REPS = 8, ACERTOS = 5;
+// máquinas: posição do atleta (spot), direção, altura do chão e dica
+const MAQUINAS = {
+  supino:  { nome: 'Supino', x: -3.2, z: 9.5, spot: [-3.2, 8.25], h: PI, y: .42, dica: 'Empurre a barra!' },
+  esteira: { nome: 'Esteira', x: .4, z: 10.8, spot: [.4, 10.25], h: 0, y: .32, dica: 'Acelere na hora certa!' },
+  puxador: { nome: 'Puxador', x: 6.6, z: 10.4, spot: [6.6, 8.7], h: 0, y: -.3, dica: 'Puxe a barra até o peito!' },
+  rosca:   { nome: 'Halteres', x: -8.9, z: 6.8, spot: [-6.7, 6.8], h: -PI / 2, y: 0, dica: 'Suba os halteres!' },
+  saco:    { nome: 'Saco de pancada', x: 7.8, z: 5.2, spot: [7.8, 3.95], h: 0, y: 0, dica: 'Soque o saco!' }
+};
+
+const Academia = {
+  ses: null, saco: { a: 0, v: 0 }, runner: null, bolhas: [],
+  reset() { this.ses = null; this.runner = null; const p = Game.player; if (p) Object.assign(p, { lying: false, sitting: false, y: 0, atk: 0 }); },
+  passe() { return S.vida.passe === S.day; },
+  treinou(id) { const t = S.vida.treinos; return !!t && t.d === S.day && t.ids.includes(id); },
+
+  // ----- montagem da sala -----
+  build(t) {
+    const { box, solid, block, stand, person, C, D, hw, cfg, mb, X, plant } = t;
+    const H = c => typeof c === 'string' ? C(c) : c;
+    const reta = (x, z, sx, sz, col) => mb.flat(X + x - sx / 2, z - sz / 2, X + x + sx / 2, z + sz / 2, .013, H(col));
+    // espelhos na parede do fundo e na lateral esquerda, com moldura
+    box(0, .5, D - .04, 15.4, 2.75, .05, '#8fbfd6', .15); box(0, .45, D - .02, 15.8, .08, .05, '#f4efe6'); box(0, 3.25, D - .02, 15.8, .08, .05, '#f4efe6');
+    for (let k = -3; k <= 3; k++) box(k * 2.2, .5, D - .03, .05, 2.75, .05, '#f4efe6');
+    for (let k = 0; k < 6; k++) box(-7.2 + k * 2.6, 1.3 + (k % 2) * .5, D - .06, .5, 1.7, .03, '#ffffff', 1.1);      // brilho nos vidros
+    box(-hw + .04, 1.55, 6.8, .05, 1.6, 4.4, '#8fbfd6', .15); box(-hw + .03, 1.5, 6.8, .05, .06, 4.5, '#f4efe6'); box(-hw + .03, 3.2, 6.8, .05, .06, 4.5, '#f4efe6');
+    // faixas de piso: borracha e tapetes coloridos
+    reta(-3.2, 9.4, 2.6, 4, '#4b2f6e'); reta(.4 + 1.1, 10.7, 5.2, 3.4, '#2c3a5e'); reta(6.6, 9.6, 3, 4.6, '#5e2c4a'); reta(-6.2, 6.8, 3.8, 3.4, '#2f5e4b'); reta(7.8, 4.5, 3, 3.4, '#6e3a2a');
+    // painel com o nome e frases na parede do fundo, acima dos espelhos
+    box(0, 3.45, D - .06, 8, .5, .05, '#14101f'); for (let k = 0; k < 8; k++) box(-3.5 + k, 3.55, D - .1, .5, .3, .03, ['#ff9d5c', '#ff5fa8', '#35d6c8'][k % 3], 2);
+    box(-hw + .06, 3.0, 11, .05, .7, 2.4, '#14101f'); for (let k = 0; k < 5; k++) box(-hw + .1, 3.0 + (k % 2) * .2, 10.2 + k * .5, .03, .2, .3, ['#ff9d5c', '#35d6c8'][k % 2], 2);
+
+    // recepção (esquerda da porta)
+    block(-6.5, 2.4, 4.4, 1.05, 1, '#2a2040'); box(-6.5, 1.05, 2.4, 4.6, .09, 1.2, '#efe6dc'); box(-6.5, .78, 1.84, 4.4, .08, .03, cfg.trim, 2);
+    box(-5.4, 1.14, 2.55, .7, .35, .5, '#22252e'); box(-5.4, 1.49, 2.4, .6, .38, .05, '#7fd8ff', 2); box(-7.4, 1.14, 2.3, .26, .1, .26, '#ffd21f');
+    const rec = person(-6.5, 3.5, PI, Object.assign(randomLook('civ'), { top: 'regata', topColor: '#ff9d5c', pants: '#1f2430', hat: 'nenhum', hair: 'coque', fem: true, beard: 'nenhuma', glasses: 'nenhum' }));
+    Interior.sellerName = 'Recepção'; Interior.seller = rec;
+    stand(-6.5, 1.15, { type: 'passe', name: 'Recepção', ix: X - 6.5, iz: 2.4, ty: 2.5 });
+    // armários e bebedouro perto da porta
+    for (let k = 0; k < 4; k++) { block(hw - .5, 1.1 + k * .85, .8, 2.1, .78, k % 2 ? '#3b6f9c' : '#2f5f88'); box(hw - .88, 1.2, 1.1 + k * .85, .04, .5, .5, '#16324a'); box(hw - .9, 1.85, 1.1 + k * .85 + .22, .03, .08, .08, '#ffd21f'); }
+    block(hw - .5, 5, .6, 1.25, .6, '#dfe6f2'); box(hw - .5, 1.25, 5, .4, .55, .4, '#8fd8ff', .8); box(hw - .5, 1.05, 4.7, .1, .1, .1, '#e0224a');
+    plant(hw - .6, D - .6); plant(-hw + .6, D - .6); plant(-hw + .6, .8);
+
+    // ----- supino -----
+    { const bx = -3.2, bz = 9.5;
+      box(bx, .42, bz, .62, .14, 2.5, '#16151d'); box(bx, .545, bz, .5, .02, 2.3, '#2b2938'); box(bx, .1, bz, .14, .32, 2.2, '#4a4f5c');
+      for (const z of [bz - 1.0, bz + 1.0]) box(bx, 0, z, .9, .12, .16, '#4a4f5c');
+      for (const sx of [-1, 1]) { box(bx + sx * .62, 0, bz + 1.05, .16, .12, 1.0, '#d6451f'); box(bx + sx * .62, .12, bz + 1.05, .12, 1.4, .12, '#d6451f'); box(bx + sx * .62, 1.2, bz + .95, .1, .08, .3, '#9aa4b0'); box(bx + sx * .62, .42, bz + 1.55, .1, .08, .26, '#9aa4b0'); }
+      for (const [x, z, k] of [[-1, 0, .22], [1, 0, .22]]) box(bx + x * 1.65, 0, bz + 1.5 + z, .1, .34 + k, .1, '#c9d0d8');
+      box(bx - 1.9, 0, bz + 1.6, .4, .08, .4, '#17181d'); box(bx + 1.9, 0, bz + 1.6, .4, .08, .4, '#17181d');
+      solid(bx, bz, 1.5, 2.9); solid(bx - 1.7, bz + 1.5, .7, .7); solid(bx + 1.7, bz + 1.5, .7, .7);
+      stand(bx + 1.05, bz - 1.9, { type: 'gym', m: 'supino', name: 'Supino', ix: X + bx, iz: bz, ty: 2.4 }); }
+
+    // ----- esteiras (a da esquerda é sua; a da direita tem alguém correndo) -----
+    for (const ex of [.4, 2.8]) {
+      const z = 10.8;
+      box(ex, 0, z, .95, .3, 2.1, '#2a2d38'); box(ex, .3, z - .05, .78, .03, 1.85, '#101216'); box(ex, .33, z, .06, .004, 1.7, '#d9dde6', 1);
+      for (const s of [-1, 1]) { box(ex + s * .43, .3, z - .05, .09, .14, 1.9, '#4a4f5c'); box(ex + s * .45, .95, z + .85, .06, .06, .95, '#c9d0d8'); box(ex + s * .45, .3, z + .98, .07, .96, .07, '#c9d0d8'); }
+      box(ex, 1.18, z + 1.0, 1, .3, .16, '#16181f'); box(ex, 1.22, z + .91, .7, .2, .02, '#7fe8ff', 1.4); box(ex - .3, 1.15, z + .91, .1, .06, .02, '#ff5fa8', 2);
+      solid(ex, z, 1.05, 2.2);
+    }
+    stand(.4, 8.7, { type: 'gym', m: 'esteira', name: 'Esteira', ix: X + .4, iz: 10.8, ty: 2.2 });
+    this.runner = person(2.8, 10.3, 0, Object.assign(randomLook('civ'), { top: 'regata', topColor: '#35d6c8', pants: '#1f2430', hat: 'nenhum', beard: 'nenhuma' })); this.runner.y = .32; this.runner.moving = 5.2; this.runner.weapon = 'punho';
+
+    // ----- puxador -----
+    { const px = 6.6;
+      box(px, 0, 11.55, 1.9, .16, 1.2, '#4a4f5c'); for (const s of [-1, 1]) box(px + s * .85, .16, 11.5, .12, 2.9, .14, '#4a4f5c'); box(px, 3.05, 11.4, 1.9, .14, .5, '#4a4f5c');
+      box(px, .16, 11.65, .95, 2.3, .7, '#2a2d38'); for (let k = 0; k < 10; k++) box(px, .2 + k * .22, 11.28, .9, .17, .04, k < 5 ? '#d6451f' : '#8d94a4');
+      box(px, 0, 8.95, .16, .36, .16, '#4a4f5c'); box(px, .34, 8.95, .5, .2, .55, '#16151d'); box(px, .5, 8.6, .4, .3, .1, '#16151d');
+      for (const s of [-1, 1]) { box(px + s * .35, .62, 9.4, .22, .2, .5, '#16151d'); box(px + s * .35, .3, 9.6, .08, .4, .08, '#9aa4b0'); }
+      solid(px, 11.6, 2, 1.3); solid(px, 9, .8, .8);
+      stand(px - 1.8, 9.0, { type: 'gym', m: 'puxador', name: 'Puxador', ix: X + px, iz: 10.2, ty: 3.3 }); }
+
+    // ----- rack de halteres na parede da esquerda -----
+    { const rx = -hw + .55, z0 = 6.8;
+      box(rx, 0, z0, .6, .12, 4, '#2a2d38'); for (const dz of [-1.95, 1.95]) box(rx, .12, z0 + dz, .12, 1.15, .12, '#4a4f5c'); box(rx, .55, z0, .6, .07, 4, '#4a4f5c'); box(rx, 1.0, z0, .6, .07, 4, '#4a4f5c');
+      for (let k = 0; k < 8; k++) for (const [y, col] of [[.58, '#c9d0d8'], [1.03, '#d6451f']]) { const s = .13 + k * .018; box(rx, y, z0 - 1.65 + k * .47, .5, .06, .06, '#2a2d38'); for (const e of [-.2, .2]) box(rx + e, y - .0, z0 - 1.65 + k * .47, .08, s, s, k > 3 ? '#14161a' : col); }
+      solid(rx, z0, .8, 4.2);
+      stand(-hw + 2.45, z0, { type: 'gym', m: 'rosca', name: 'Halteres', ix: X + rx, iz: z0, ty: 2.1 });
+      box(-6.7, 0, 4.6, .8, .06, .8, '#f06ea8'); box(-6.4, 0, 4.9, .3, .26, .3, '#17181d'); }                    // kettlebell e tapete
+
+    // ----- saco de pancada -----
+    { const sx = 7.8, sz = 5.2;
+      box(sx, 4.38, sz, .6, .08, .6, '#4a4f5c'); box(sx, 4.38, sz - 1.5, .24, .14, 3.4, '#4a4f5c');
+      box(sx, 0, sz, .5, .06, .5, '#17181d', 0);
+      stand(sx, 3.2, { type: 'gym', m: 'saco', name: 'Saco de pancada', ix: X + sx, iz: sz, ty: 3.2 }); }
+
+    // tapetes de ioga e anilhas encostados na parede do fundo
+    for (const [x, c] of [[-8.7, '#6a4aa8'], [-8.1, '#35d6c8'], [-7.5, '#ff5fa8']]) box(x, 0, D - 1.1, .5, .5, 1.7, c);
+    box(-9, 0, D - .6, .5, .3, .5, '#14161a'); box(-8.4, 0, D - .6, .5, .22, .5, '#14161a');
+    solid(-8.1, D - 1.1, 1.8, 1.8);
+  },
+
+  // ----- interação -----
+  interacao(s) {
+    const V = S.vida;
+    if (s.type === 'passe') return this.passe()
+      ? { label: 'Passe do dia: já pago', btn: 'OK', fn: () => { Sfx.play('deny'); UI.toast('Seu passe de hoje já está pago. Escolha uma máquina', 'good'); } }
+      : { label: `Passe do dia · ${fmt(PASSE_ACADEMIA)}`, btn: 'PAGAR', fn: () => { if (!Money.spend(PASSE_ACADEMIA)) { Sfx.play('deny'); UI.toast('Dinheiro insuficiente', 'bad'); return; } V.passe = S.day; Sfx.play('cash'); UI.toast('Passe pago. Valendo até o fim do dia', 'good'); Main.save(); } };
+    const m = MAQUINAS[s.m], feito = this.treinou(s.m);
+    return { label: feito ? `${m.nome}: músculo cansado hoje` : `Treinar: ${m.nome}`, btn: 'TREINAR', fn: () => this.comecar(s.m) };
+  },
+  comecar(id) {
+    const V = S.vida, m = MAQUINAS[id], p = Game.player;
+    const no = !this.passe() ? 'Pague o passe do dia na recepção' : this.treinou(id) ? 'Esse músculo já treinou hoje. Tente outra máquina ou volte amanhã' : V.fome < 20 ? 'Coma alguma coisa antes de treinar' : V.forca >= 10 ? 'Seu físico já está no máximo' : '';
+    if (no) { Sfx.play('deny'); UI.toast(no, 'bad'); return; }
+    Object.assign(p, { x: X_(m.spot[0]), z: m.spot[1], px: X_(m.spot[0]), pz: m.spot[1], h: m.h, y: m.y, vx: 0, vz: 0, moving: 0, sitting: id === 'puxador', lying: id === 'supino', picking: false });
+    this.ses = { id, m, t: 0, rep: 0, good: 0, ph: 0, x: 0, anim: 0, bom: false, msg: m.dica, perto: 0, sobe: 0 };
+    Sfx.play('ui'); Main.cam.snap = true; Interior.snap = true;
+  },
+  // aperta na hora certa
+  apertar() {
+    const s = this.ses; if (!s || s.anim > 0 || s.rep >= REPS) return;
+    const bom = Math.abs(s.x) < .26; s.rep++; if (bom) s.good++; s.bom = bom; s.anim = .95; s.msg = bom ? 'BOA!' : 'ERROU';
+    Sfx.play(bom ? 'pickup' : 'deny');
+    if (s.id === 'saco') { const p = Game.player; Object.assign(p, { atk: .3, atkDur: .3, atkKind: s.rep % 2 ? 'dir' : 'esq' }); this.saco.v += bom ? 3.4 : 1.2; if (bom) Sfx.play('soco', .5); }
+  },
+  interacaoSessao() { const s = this.ses; return { label: s.rep >= REPS ? 'Terminar o treino' : 'Aperte no verde!', btn: s.rep >= REPS ? 'TERMINAR' : 'FORÇA!', fn: () => s.rep >= REPS ? this.terminar() : this.apertar() }; },
+  sair() { const p = Game.player; Object.assign(p, { sitting: false, lying: false, y: 0, picking: false, atk: 0 }); const m = this.ses && this.ses.m; if (m) { const b = { x: X_(m.spot[0]) + (this.ses.id === 'puxador' ? 0 : 0), z: m.spot[1] - (this.ses.id === 'supino' ? 1.2 : this.ses.id === 'puxador' ? 1.1 : 0) }; Object.assign(p, { x: b.x, z: b.z, px: b.x, pz: b.z }); } this.ses = null; Interior.snap = true; },
+  terminar() {
+    const s = this.ses, V = S.vida, ok = s.good >= ACERTOS, id = s.id; this.sair();
+    V.treinos = V.treinos && V.treinos.d === S.day ? V.treinos : { d: S.day, ids: [] }; V.treinos.ids.push(id);
+    if (ok) {
+      V.forcaX = Math.min(10, (V.forcaX === undefined ? V.forca : V.forcaX) + .25); const antes = V.forca; V.forca = Math.floor(V.forcaX + 1e-6);
+      UI.banner('TREINO COMPLETO', V.forca > antes ? `Físico nível ${V.forca}/10: correr cansa ${V.forca * 4}% menos` : `${s.good} de ${REPS} repetições boas. Falta pouco para o próximo nível (${Math.round((V.forcaX % 1) * 100)}%)`, 'good'); Sfx.play('win');
+    } else UI.toast('Treino fraco: faltou força hoje. Sem ganho', 'bad');
+    Vida.pass(1.2); V.fome = Math.max(0, V.fome - 6); Main.save();
+  },
+  // depois de o interior zerar o movimento: a esteira faz as pernas correrem
+  post(dt) { const s = this.ses; if (!s || s.id !== 'esteira') return; const p = Game.player; p.moving = 4.2 + 2.4 * (s.anim > 0 ? (s.bom ? 1 : .2) * Math.sin(clamp(1 - s.anim / .95, 0, 1) * PI) : 0); p.phase += dt * (6.5 + p.moving * 1.1); },
+
+  // ----- a cada quadro (devolve true enquanto você está treinando) -----
+  update(dt) {
+    const r = this.runner;
+    if (r) { r.moving = 5.4; r.phase += dt * 11; r.y = .32; }
+    // saco: pêndulo
+    const b = this.saco; b.v += (-b.a * 11 - b.v * .55) * dt; b.a += b.v * dt;
+    const s = this.ses; if (!s) return false;
+    const p = Game.player, H = Input.hits;
+    s.t += dt;
+    if (s.rep < REPS && s.anim <= 0) { s.ph += dt * (2.1 + s.rep * .22); s.x = Math.sin(s.ph); }
+    if (H.Space || H.Attack) { if (s.rep >= REPS) this.terminar(); else this.apertar(); return !!this.ses; }
+    if (s.anim > 0) { s.anim -= dt; if (s.anim <= 0 && s.rep >= REPS) { s.msg = s.good >= ACERTOS ? 'Treino completo!' : 'Faltou força hoje'; } }
+    if (p.atk > 0) p.atk -= dt;
+    if (s.t > 1 && Input.move().mag > .75) { Sfx.play('deny'); UI.toast('Treino interrompido'); this.sair(); return false; }
+    return true;
+  },
+
+  // ----- pose do personagem em cada máquina -----
+  mao(a, p, lado) {
+    const s = a.scale || 1, th = lado < 0 ? p.armR : p.armL, e = (lado < 0 ? p.elbowR : p.elbowL) || 0, ph = th - e;
+    const hy = 1.66 - .37 * Math.cos(th) - .46 * Math.cos(ph), hz = -.37 * Math.sin(th) - .46 * Math.sin(ph), deitado = a.lying;
+    const x = lado * .5, y = deitado ? .28 + hz : hy, z = deitado ? -hy : hz, c = Math.cos(a.h), n = Math.sin(a.h);
+    return { x: a.x + s * (x * c + z * n), y: a.y + s * y, z: a.z + s * (-x * n + z * c) };
+  },
+  curva(s) { const u = s.anim > 0 ? clamp(1 - s.anim / .95, 0, 1) : s.rep >= REPS ? 0 : 0; return s.anim > 0 ? Math.sin(u * PI) * (s.bom ? 1 : .42) : 0; },
+  pose(a, p) {
+    const s = this.ses;
+    if (a !== Game.player || !s) return;
+    const k = this.curva(s), id = s.id, d = Object.assign;
+    if (id === 'supino') d(p, { fall: 1, amt: 0, weapon: null, back: null, hip: null, armR: lerp(-1.5, -.35, k), armL: lerp(-1.5, -.35, k), elbowR: lerp(0, .55, k), elbowL: lerp(0, .55, k), spread: lerp(.04, .3, k), headX: 0, twist: 0, lean: 0, bend: 0 });
+    else if (id === 'puxador') d(p, { sit: true, amt: 0, weapon: null, back: null, hip: null, armR: lerp(-2.7, -.5, k), armL: lerp(-2.7, -.5, k), elbowR: lerp(.2, 2, k), elbowL: lerp(.2, 2, k), spread: .22, headX: -.1 * (1 - k), lean: .1 * k, bend: 0 });
+    else if (id === 'rosca') d(p, { amt: 0, weapon: null, back: null, hip: null, armR: lerp(.12, -.2, k), armL: lerp(.12, -.2, k), elbowR: lerp(.1, 2, k), elbowL: lerp(.1, 2, k), spread: -.04, headX: .12 * k, lean: -.06 * k, bend: 0, stance: .35 });
+    else if (id === 'esteira') d(p, { weapon: null, back: null, hip: null });
+    else if (id === 'saco') d(p, { stance: .6, bend: .1, weapon: null, back: null, hip: null });
+  },
+
+  // ----- peças que se mexem -----
+  render() {
+    const H = hex, T = Game.t, X = Interior.X, s = this.ses, p = Game.player, k = s ? this.curva(s) : 0;
+    const placa = (x, y, z, r, col) => { G.cube(x, y, z, .09, r, r, col); G.push(); G.t(x, y, z); G.rx(PI / 4); G.cube(0, 0, 0, .09, r, r, col); G.pop(); };
+    const barra = (x, y, z, plates) => {
+      G.reset(); G.cube(x, y, z, 2.3, .05, .05, H('#c9d0d8')); G.cube(x, y, z, .6, .06, .06, H('#8d94a4'));
+      for (const sd of [-1, 1]) { G.reset(); placa(x + sd * .78, y, z, .52, H('#d6451f')); placa(x + sd * .9, y, z, .42, H('#17181d')); placa(x + sd * 1.0, y, z, .32, H('#c9d0d8')); G.reset(); G.cube(x + sd * 1.12, y, z, .1, .08, .08, H('#9aa4b0')); }
+    };
+    // supino: a barra sobe e desce com as mãos
+    { let y = 1.36, z = 10.5; G.reset();
+      if (s && s.id === 'supino') { const a = this.mao(p, this.poseTemp(s), -1), b = this.mao(p, this.poseTemp(s), 1); y = (a.y + b.y) / 2 + .02; z = (a.z + b.z) / 2; }
+      barra(X - 3.2, y, z); }
+    // esteiras: faixas correndo na esteira
+    for (const [ex, vel] of [[.4, s && s.id === 'esteira' ? 1.2 + 2.6 * k : 0], [2.8, 2.4]]) {
+      G.reset(); const off = (T * vel) % .42;
+      for (let i = 0; i < 5; i++) G.cube(X + ex, .335, 10.8 - .75 + ((i * .42 + off) % 1.7) - .05, .7, .006, .08, H('#2f3342'));
+    }
+    // puxador: barra e cabo
+    { let y = 2.26, z = 9.75;
+      if (s && s.id === 'puxador') { const t = this.poseTemp(s), a = this.mao(p, t, -1), b = this.mao(p, t, 1); y = (a.y + b.y) / 2 + .02; z = (a.z + b.z) / 2; }
+      else { y = 2.3; z = 10.1; }
+      const x = X + 6.6, y0 = 3.0, z0 = 11.2, dy = y - y0, dz = z - z0, len = Math.hypot(dy, dz), ang = Math.atan2(dz, dy);
+      G.reset(); G.t(x, (y + y0) / 2, (z + z0) / 2); G.rx(-ang); G.cube(0, 0, 0, .025, len, .025, H('#dfe3ea'));
+      G.reset(); G.cube(x, y, z, 1.45, .06, .06, H('#c9d0d8')); for (const sd of [-1, 1]) { G.cube(x + sd * .55, y - .02, z, .16, .06, .1, H('#17181d')); G.cube(x + sd * .72, y + .12, z, .06, .26, .06, H('#c9d0d8')); } }
+    // halteres nas mãos
+    if (s && s.id === 'rosca') for (const sd of [-1, 1]) {
+      const t = this.poseTemp(s), m = this.mao(p, t, sd); G.reset(); G.t(m.x, m.y - .02, m.z); G.ry(p.h);
+      G.cube(0, 0, 0, .34, .05, .05, H('#c9d0d8')); for (const e of [-1, 1]) { G.cube(e * .2, 0, 0, .09, .2, .2, H('#14161a')); G.cube(e * .27, 0, 0, .06, .26, .26, H('#d6451f')); }
+    }
+    // saco de pancada: pêndulo
+    { const a = this.saco.a; G.reset(); G.t(X + 7.8, 4.34, 5.2); G.rx(a);
+      G.cube(0, -.2, 0, .03, .4, .03, H('#8d94a4')); G.cube(0, -1.35, 0, .62, 1.7, .62, H('#b3202c')); G.cube(0, -1.35, 0, .66, .22, .66, H('#17181d')); G.cube(0, -.58, 0, .5, .2, .5, H('#17181d')); G.cube(0, -2.15, 0, .5, .06, .5, H('#17181d')); G.cube(0, -1.35, .32, .26, .4, .02, H('#ffd21f')); }
+    // o outro frequentador corre
+    if (this.runner) { G.reset(); }
+  },
+  // pose usada para calcular onde ficam as mãos (a mesma que o desenho usa)
+  poseTemp(s) { const p = { armR: 0, armL: 0, elbowR: 0, elbowL: 0 }, k = this.curva(s), id = s.id;
+    if (id === 'supino') return { armR: lerp(-1.5, -.35, k), armL: lerp(-1.5, -.35, k), elbowR: lerp(0, .55, k), elbowL: lerp(0, .55, k) };
+    if (id === 'puxador') return { armR: lerp(-2.7, -.5, k), armL: lerp(-2.7, -.5, k), elbowR: lerp(.2, 2, k), elbowL: lerp(.2, 2, k) };
+    return { armR: lerp(.12, -.2, k), armL: lerp(.12, -.2, k), elbowR: lerp(.1, 2, k), elbowL: lerp(.1, 2, k) }; },
+
+  // ----- barra de força na tela -----
+  overlay(g, ui) {
+    const s = this.ses; if (!s) return;
+    const W = ui.W, H = ui.H, w = Math.min(360, W - 40), x = (W - w) / 2, y = 118;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(10,12,18,.8)'; g.fillRect(x - 8, y - 66, w + 16, 118);
+    g.font = '800 24px "Barlow Condensed",sans-serif'; g.fillStyle = '#ff9d5c'; g.fillText(s.m.nome.toUpperCase(), W / 2, y - 48);
+    g.font = '800 16px "Barlow Condensed",sans-serif'; g.fillStyle = '#d6dde8'; g.fillText(`Repetição ${Math.min(s.rep + (s.rep < REPS && s.anim <= 0 ? 1 : 0), REPS)}/${REPS} · ${s.good} boas (preciso de ${ACERTOS})`, W / 2, y - 24);
+    g.fillStyle = '#10131a'; g.fillRect(x, y - 6, w, 26); g.fillStyle = '#3ad46a'; g.fillRect(x + w / 2 - .26 * w / 2, y - 2, .26 * w, 18);
+    g.fillStyle = '#fff'; g.fillRect(x + w / 2 + s.x * w / 2 - 4, y - 10, 8, 34);
+    g.font = '800 22px "Barlow Condensed",sans-serif'; g.fillStyle = s.msg === 'BOA!' || /completo/.test(s.msg) ? '#6dff8f' : s.msg === 'ERROU' || /Faltou/.test(s.msg) ? '#ff6b78' : '#ffd21f'; g.fillText(s.msg + (Input.touch || s.rep >= REPS ? '' : '  ·  ESPAÇO'), W / 2, y + 38);
+  }
+};
+const X_ = x => Interior.X + x;
+// ===== Cozinha da lanchonete em 3D =====
+// O pedido aparece no painel: ande até cada bancada, coloque o ingrediente na ordem certa e o lanche vai crescendo no prato.
+INSIDE.cozinha = { w: 16, d: 11, wall: '#bfc9d0', floor: ['#eef1f3', '#c3ccd2'], trim: '#ff7a2f', hi: ['Hoje o movimento tá forte. Bora!', 'Pedido na fila! Capricha no lanche.'] };
+
+const Cozinha = {
+  ses: null, fim: false,
+  ING: [['Pão', '#e8ac5c'], ['Carne', '#6b3420'], ['Queijo', '#ffd24a'], ['Alface', '#4fb04c'], ['Tomate', '#e0224a'], ['Molho', '#ff8a3c']],
+  comecar() {
+    UI.close(); Game.mode = 'play'; Interior.forceKind = 'cozinha'; Interior.enter('food');
+    this.ses = { n: 0, orders: 5, total: 0, done: 0, flash: 0, msg: '', camadas: [], recipe: [], made: [], left: 1, max: 1, pausa: 0 };
+    this.pedido();
+  },
+  pedido() {
+    const s = this.ses; if (s.n >= s.orders) { this.fim = true; return; }
+    const mid = 2 + (s.n >> 1) + (Math.random() < .5 ? 1 : 0), r = [0];
+    for (let i = 0; i < mid; i++) { let k; do { k = 1 + (Math.random() * 5 | 0); } while (k === r[r.length - 1]); r.push(k); } r.push(0);
+    s.recipe = r; s.made = []; s.camadas = []; s.n++; s.max = s.left = 7 + r.length * 2.6; s.pausa = 0;
+  },
+  // ----- sala -----
+  build(t) {
+    const { box, solid, block, stand, person, C, D, hw, mb, X } = t;
+    // bancadas de ingredientes na parede do fundo
+    const xs = [-5.25, -3.15, -1.05, 1.05, 3.15, 5.25], z = D - 1.2;
+    xs.forEach((x, k) => {
+      block(x, z, 1.95, 1.05, 1.0, '#9aa4ae'); box(x, 1.05, z, 2, .07, 1.1, '#e4e9ed'); box(x, .75, z - .52, 1.9, .06, .03, k === 1 ? '#ff7a2f' : '#35d6c8', 2);
+      const y = 1.12;
+      if (k === 0) for (let i = 0; i < 3; i++) { const bx = x - .5 + i * .5; box(bx, y, z, .42, .16, .42, '#e8ac5c'); box(bx, y + .16, z, .36, .1, .36, '#f0bc6c'); for (const d of [-.1, .1]) box(bx + d, y + .26, z, .04, .02, .04, '#fff1c8'); }
+      if (k === 1) { box(x, y, z, 1.75, .06, .9, '#1c1d22'); box(x, y - .02, z - .47, 1.75, .06, .04, '#ff7a2f', 2); for (let i = 0; i < 4; i++) box(x - .6 + i * .4, y + .06, z + (i % 2 ? .1 : -.1), .32, .08, .32, i % 2 ? '#6b3420' : '#7a3c22'); }
+      if (k === 2) { box(x, y, z, 1.5, .06, .9, '#cfd5db'); for (let i = 0; i < 5; i++) box(x - .35 + (i % 2) * .2, y + .06 + i * .04, z + (i % 3 - 1) * .1, .55, .035, .55, '#ffd24a'); }
+      if (k === 3) { box(x, y, z, 1.5, .34, .85, '#b8c0c8'); for (let i = 0; i < 6; i++) box(x - .5 + i * .2, y + .3, z + ((i * 7) % 3 - 1) * .18, .3, .1 + (i % 2) * .05, .26, i % 2 ? '#4fb04c' : '#6dc65a'); }
+      if (k === 4) { box(x, y, z, 1.6, .05, .85, '#c9965a'); for (let i = 0; i < 6; i++) box(x - .55 + (i % 3) * .5, y + .05 + (i > 2 ? .06 : 0), z + (i > 2 ? .15 : -.15), .34, .05, .34, '#e0224a'); }
+      if (k === 5) for (const [i, col] of [[0, '#ff8a3c'], [1, '#ffd21f'], [2, '#e0224a']]) { const bx = x - .5 + i * .5; box(bx, y, z, .22, .5, .22, col); box(bx, y + .5, z, .1, .14, .1, '#ffffff'); }
+      stand(x, D - 2.7, { type: 'ing', k, name: this.ING[k][0], ix: X + x, iz: z, ty: 2.1, r: 1.0 });
+    });
+    // ilha central com o prato
+    block(0, 5.4, 3.6, 1.0, 1.3, '#9aa4ae'); box(0, 1.0, 5.4, 3.8, .07, 1.5, '#e4e9ed'); box(0, 1.07, 5.4, 1.5, .04, 1.5, '#ffffff'); box(0, .75, 4.66, 3.5, .06, .03, '#ff7a2f', 2);
+    // fogão e fritadeira, geladeira, janela de pedidos
+    block(-hw + .8, 3.6, 1.4, 1.0, 3.0, '#6b727c'); box(-hw + .8, 1.0, 3.6, 1.5, .07, 3.1, '#2a2d35'); for (const d of [-.9, 0, .9]) { box(-hw + .8, 1.07, 3.6 + d, .8, .03, .8, '#ff7a2f', 1.2); box(-hw + .8, 1.1, 3.6 + d, .1, .02, .6, '#10131a'); }
+    block(-hw + .8, 7, 1.4, 1.0, 1.4, '#6b727c'); box(-hw + .8, 1.0, 7, 1.0, .12, 1.0, '#10131a'); box(-hw + .8, 1.12, 7, .9, .02, .9, '#ffb020', 1.2);
+    block(-hw + .8, 9, 1.4, 2.2, 1.6, '#c9d0d8'); box(-hw + .1, 1.0, 9, .06, .08, 1.3, '#8d94a4');
+    block(hw - .6, 5.4, 1.2, 1.0, 4.2, '#aeb7c0'); box(hw - .6, 1.0, 5.4, 1.3, .08, 4.3, '#e4e9ed'); box(hw - .1, 1.5, 5.4, .05, 1.1, 4.4, '#bfe3f0', .6); box(hw - .15, 2.7, 5.4, .1, .45, 3, '#14101f'); box(hw - .2, 2.75, 5.4, .06, .26, 2.6, '#ffd21f', 2);
+    box(hw - .6, 1.08, 4.2, .3, .12, .3, '#ffd21f'); box(hw - .6, 1.2, 4.2, .12, .06, .12, '#e0224a');
+    for (let k = 0; k < 3; k++) box(-5 + k * 5, 3.5, 5.4, .9, .1, .9, '#fff6d0', 2);
+    for (let k = 0; k < 5; k++) { box(-6.5 + k * 3.2, 3.0, D - .15, .5, .5, .1, '#8d94a4'); box(-6.5 + k * 3.2, 3.2, D - .12, .34, .12, .06, '#2a2d35'); }          // panelas penduradas
+    block(hw - .7, 9.3, .8, .7, .8, '#6b4a30'); block(hw - .7, 9.3, 1.1, .1, 1.1, '#3aa455');
+    const chefe = person(-5.5, 5.4, PI / 2, Object.assign(randomLook('civ'), { top: 'camiseta', topColor: '#f4f6f8', pants: '#2a2d35', hat: 'nenhum', hair: 'coque', beard: 'nenhuma', glasses: 'nenhum' }));
+    Interior.sellerName = 'Chefe'; Interior.seller = chefe;
+  },
+  interacao(s) { const q = this.ses; return q ? { label: `Colocar: ${this.ING[s.k][0]}`, btn: 'COLOCAR', fn: () => this.por(s.k) } : null; },
+  por(k) {
+    const s = this.ses; if (!s || s.pausa > 0) return;
+    if (s.recipe[s.made.length] !== k) { s.left -= 2.2; s.flash = .35; s.msg = `Não é ${this.ING[k][0]}!`; Sfx.play('deny'); return; }
+    s.made.push(k); s.camadas.push({ k, t: 0 }); s.msg = ''; Sfx.play('ui');
+    if (s.made.length === s.recipe.length) {
+      const pay = Math.round(40 + s.recipe.length * 9 + Math.max(0, s.left) * 3);
+      s.total += pay; s.done++; s.msg = `Pedido entregue: ${fmt(pay)}`; s.pausa = 1.1; Sfx.play('cash');
+    }
+  },
+  update(dt) {
+    const s = this.ses; if (!s) return false;
+    s.flash -= dt; for (const c of s.camadas) c.t += dt;
+    if (s.pausa > 0) { s.pausa -= dt; if (s.pausa <= 0) this.pedido(); return false; }
+    s.left -= dt;
+    if (s.left <= 0) { s.msg = 'O cliente cansou de esperar.'; Sfx.play('fail'); s.pausa = 1; s.camadas = s.made = []; s.made = []; }
+    return false;
+  },
+  // sai da sala (por qualquer caminho): recebe pelo que já fez
+  reset() {
+    const s = this.ses; this.ses = null; this.fim = false; Interior.forceKind = null; if (!s) return;
+    Missions.cool.cozinha = Game.t + 40;
+    if (s.total <= 0) { UI.toast('Turno encerrado sem ganhos'); return; }
+    const r = Vida.payShift('cozinha', s.total, s.done >= 3);
+    Money.add(r.pay); S.stats.missoes++; Vida.pass(2);
+    UI.banner('TURNO CONCLUÍDO', `Cozinheiro  ·  +${fmt(r.pay)}<br>${r.text}`, 'good'); Sfx.play('win'); Main.save();
+  },
+  // ----- o lanche no prato -----
+  render() {
+    const s = this.ses; if (!s) return;
+    const X = Interior.X, H = hex; let y = 1.11;
+    for (const c of s.camadas) {
+      const drop = Math.max(0, .5 - c.t * 3) * 1.2, k = c.k, top = k === 0 && c !== s.camadas[0];
+      G.reset(); G.t(X, y + drop, 5.4);
+      if (k === 0) { if (!top) G.cube(0, .07, 0, .96, .14, .96, H('#e8ac5c')); else { G.cube(0, .06, 0, .9, .12, .9, H('#f0bc6c')); G.cube(0, .17, 0, .74, .1, .74, H('#f0bc6c')); for (const d of [-.2, .2]) G.cube(d, .24, d * .6, .08, .03, .08, H('#fff1c8')); } y += top ? .24 : .14; }
+      else if (k === 1) { G.cube(0, .06, 0, .9, .12, .9, H('#6b3420')); y += .12; }
+      else if (k === 2) { G.ry(.4); G.cube(0, .02, 0, 1.0, .04, 1.0, H('#ffd24a')); y += .04; }
+      else if (k === 3) { G.cube(0, .04, 0, 1.08, .08, 1.08, H('#4fb04c')); G.cube(.1, .09, -.1, .8, .04, .8, H('#6dc65a')); y += .09; }
+      else if (k === 4) { G.cube(0, .04, 0, .85, .08, .85, H('#e0224a')); y += .08; }
+      else { G.cube(0, .02, 0, .7, .04, .7, H('#ff8a3c')); y += .04; }
+    }
+  },
+  overlay(g, ui) {
+    const s = this.ses; if (!s) return;
+    const W = ui.W, small = W < 640 || ui.H < 460, w = small ? 150 : 200, x = 12, y0 = small ? 70 : 84, n = s.recipe.length, lh = small ? 19 : 23, h = 70 + n * lh;
+    g.save(); g.textBaseline = 'middle';
+    g.fillStyle = s.flash > 0 ? 'rgba(90,20,40,.9)' : 'rgba(10,12,18,.82)'; g.fillRect(x, y0, w, h); g.fillStyle = '#ff7a2f'; g.fillRect(x, y0, 4, h);
+    g.textAlign = 'left'; g.font = '800 20px "Barlow Condensed",sans-serif'; g.fillStyle = '#fff'; g.fillText(`PEDIDO ${Math.min(s.n, s.orders)}/${s.orders}`, x + 14, y0 + 18);
+    g.textAlign = 'right'; g.font = '800 16px "Barlow Condensed",sans-serif'; g.fillStyle = '#6dff8f'; g.fillText(fmt(s.total), x + w - 10, y0 + 18);
+    g.fillStyle = '#ffffff22'; g.fillRect(x + 14, y0 + 32, w - 28, 8); g.fillStyle = s.left < 5 ? '#ff4757' : '#6dff8f'; g.fillRect(x + 14, y0 + 32, (w - 28) * clamp(s.left / s.max, 0, 1), 8);
+    g.textAlign = 'left'; g.font = `700 ${small ? 14 : 16}px "Barlow Condensed",sans-serif`;
+    for (let i = 0; i < n; i++) {                                // de cima para baixo, como o lanche
+      const k = s.recipe[n - 1 - i], feito = n - 1 - i < s.made.length, y = y0 + 54 + i * lh;
+      g.fillStyle = this.ING[k][1]; g.fillRect(x + 14, y - 7, 14, 14); g.fillStyle = feito ? '#6dff8f' : (n - 1 - i === s.made.length ? '#fff' : '#9aa6b8');
+      g.fillText((feito ? '✓ ' : n - 1 - i === s.made.length ? '▶ ' : '') + this.ING[k][0] + (k === 0 ? (n - 1 - i === 0 ? ' (base)' : ' (topo)') : ''), x + 34, y);
+    }
+    if (s.msg) { g.textAlign = 'center'; g.font = '800 22px "Barlow Condensed",sans-serif'; const cx = W / 2, cy = ui.H * .22; g.fillStyle = 'rgba(10,12,18,.75)'; g.fillRect(cx - 130, cy - 18, 260, 36); g.fillStyle = /entregue/.test(s.msg) ? '#6dff8f' : '#ff6b78'; g.fillText(s.msg, cx, cy); }
+    g.restore();
+  }
+};
 // ===== Dia e noite =====
 const Env = { night: 0, sunDir: new Float32Array(3), skySun: new Float32Array(3), sun: [1, 1, 1], amb: [1, 1, 1], ground: [.4, .3, .3], fog: [.9, .7, .8], zenith: [.4, .6, .9], glow: [1, .6, .5], far: 420 };
 const mix3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -9883,7 +10316,7 @@ const Main = {
   init() {
     this.canvas = $('gl');
     if (!R.init(this.canvas)) { $('screen').hidden = false; $('screen').className = 'center'; $('screen').innerHTML = '<div class="card small"><h2>Sem suporte a 3D</h2><p>Este navegador não conseguiu iniciar o WebGL. Tente abrir em outro navegador ou aparelho.</p></div>'; return; }
-    buildCity(); Missions.init(); Vida.init(); UI.init(); Phone.init(); Golpe.init(); Tune.init(); Social.init(); Rampas.init(); Wheel.init(); Interior.init(); Face.init(); UI.initScreens(); Input.init(this.canvas);
+    buildCity(); Missions.init(); Vida.init(); UI.init(); Phone.init(); Scan.init(); Golpe.init(); Tune.init(); Social.init(); Rampas.init(); Wheel.init(); Interior.init(); Face.init(); UI.initScreens(); Input.init(this.canvas);
     Input.setTouch(matchMedia('(pointer: coarse)').matches);
     addEventListener('resize', () => this.resize()); this.resize();
     document.addEventListener('visibilitychange', () => { if (document.hidden) { Input.reset(); if (Game.mode === 'play') { this.save(); UI.pause(); } Sfx.quiet(); } });
@@ -10060,7 +10493,7 @@ const Main = {
     Pop.fill(true); this.cam.yaw = p.h; Cachorro.d.fica = false; Cachorro.d.car = null; Cachorro.junto();
   },
   newDay() {
-    S.day++; Vida.newDay(); const rent = (S.houses.includes('cob') ? 500 : 0) + (S.houses.includes('casa') ? 250 : 0);
+    S.day++; Vida.newDay(); const rent = (S.houses.includes('cob') ? 700 : 0) + (S.houses.includes('casa') ? 350 : 0);
     if (rent) { Money.add(rent); UI.toast(`Seus imóveis renderam $${rent}`, 'good'); }
   },
   sleep() { const day = S.time >= 6 && S.time < 18, to = day ? 21 : 7.5; if (to < S.time) this.newDay(); S.time = to; Vida.rest(); Game.player.hp = 100; Game.player.stam = 100; Game.player.tired = false; Police.clear(); Face.forget(); Sfx.play('pickup'); this.save(); },
@@ -10120,7 +10553,7 @@ const Main = {
     }
     if (firing && Missions.cur && Missions.cur.def.melee && !WEAPONS[p.weapon].melee) Combat.select('punho');
     if (!firing) p.held = false;
-    if (firing && p.roll <= 0 && !p.nado) Combat.attack(cam);
+    if (firing && p.roll <= 0 && !p.nado && !Scan.on) Combat.attack(cam);
   },
   update(dt) {
     Clima.update(dt);
