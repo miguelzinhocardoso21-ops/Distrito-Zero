@@ -2218,7 +2218,7 @@ function drawActor(a, detail) {
   if (a.rag) { const r = a.rag; Object.assign(p, { rag: r, fall: 0, roll: 0, weapon: null, elbowR: 0, elbowL: 0, armR: r.l[0], armL: r.l[1], spread: .35, twist: 0, amt: 0, lean: 0, bend: 0, stance: 0, headX: r.head ? -.75 : 0, headY: 0, bank: 0, lunge: 0, sway: 0 }); }
   if (a.sitting) Object.assign(p, { sit: true, amt: 0, armR: -.55, armL: -.55, elbowR: .7, elbowL: .7, spread: .08, weapon: null, back: null, hip: null, headY: 0, lean: 0, bend: 0 });
   if (a.lying) Object.assign(p, { fall: 1, amt: 0, armR: .05, armL: .05, elbowR: .1, elbowL: .1, spread: .12, twist: 0, lean: 0, bend: 0, stance: 0, headX: 0, headY: Math.sin(Game.t * .7) * .1, weapon: null, back: null, hip: null });
-  extraPose(a, p); Social.pose(a, p); Socorro.pose(a, p); Cachorro.pose(a, p); Academia.pose(a, p); smoothPose(a, p); Nado.pose(a, p);
+  extraPose(a, p); Social.pose(a, p); Socorro.pose(a, p); Cachorro.pose(a, p); Academia.pose(a, p); Cozinha.pose(a, p); Scan.pose(a, p); smoothPose(a, p); Nado.pose(a, p);
   drawHumanoid(a.look, a.x, a.y, a.z, a.h, a.scale, p, a.flash > 0, detail);
 }
 
@@ -9790,6 +9790,8 @@ const Scan = {
     this.btn.style.display = 'block'; Sfx.play('ui'); UI.toast('Aponte a câmera para um veículo', 'good');
   },
   fechar() { if (!this.on) return; this.on = false; this.alvo = null; this.btn.style.display = 'none'; Sfx.play('ui'); },
+  // segura o celular na frente do rosto enquanto escaneia
+  pose(a, p) { if (a !== Game.player || !this.on || a.car || a.moving > 2.5 || a.nado) return; Object.assign(p, { armR: -1.5, armL: -1.5, elbowR: 1.15, elbowL: 1.15, spread: .02, headX: -.05, weapon: null, back: null }); },
   nome(v) { const s = v.spec; return CATEGORIA[v.type] || (s.boat ? 'Embarcação' : s.bike ? 'Moto' : 'Veículo'); },
   // procura o veículo mais perto do centro da tela
   procurar(ui, cam) {
@@ -10026,6 +10028,7 @@ const Academia = {
   },
   curva(s) { const u = s.anim > 0 ? clamp(1 - s.anim / .95, 0, 1) : s.rep >= REPS ? 0 : 0; return s.anim > 0 ? Math.sin(u * PI) * (s.bom ? 1 : .42) : 0; },
   pose(a, p) {
+    if (Interior.kind === 'academia' && a === Interior.seller) { Object.assign(p, { armR: -.95 + Math.sin(Game.t * 9) * .07, armL: -.95 + Math.cos(Game.t * 8) * .07, elbowR: 1.1, elbowL: 1.1, headX: .12 }); return; }
     const s = this.ses;
     if (a !== Game.player || !s) return;
     const k = this.curva(s), id = s.id, d = Object.assign;
@@ -10139,9 +10142,10 @@ const Cozinha = {
     const chefe = person(-5.5, 5.4, PI / 2, Object.assign(randomLook('civ'), { top: 'camiseta', topColor: '#f4f6f8', pants: '#2a2d35', hat: 'nenhum', hair: 'coque', beard: 'nenhuma', glasses: 'nenhum' }));
     Interior.sellerName = 'Chefe'; Interior.seller = chefe;
   },
-  interacao(s) { const q = this.ses; return q ? { label: `Colocar: ${this.ING[s.k][0]}`, btn: 'COLOCAR', fn: () => this.por(s.k) } : null; },
-  por(k) {
+  interacao(s) { const q = this.ses; return q ? { label: `Colocar: ${this.ING[s.k][0]}`, btn: 'COLOCAR', fn: () => this.por(s.k, s) } : null; },
+  por(k, st) {
     const s = this.ses; if (!s || s.pausa > 0) return;
+    if (st) { const p = Game.player; p.h = Math.atan2(st.ix - p.x, st.iz - p.z); } s.reach = .45;
     if (s.recipe[s.made.length] !== k) { s.left -= 2.2; s.flash = .35; s.msg = `Não é ${this.ING[k][0]}!`; Sfx.play('deny'); return; }
     s.made.push(k); s.camadas.push({ k, t: 0 }); s.msg = ''; Sfx.play('ui');
     if (s.made.length === s.recipe.length) {
@@ -10151,7 +10155,7 @@ const Cozinha = {
   },
   update(dt) {
     const s = this.ses; if (!s) return false;
-    s.flash -= dt; for (const c of s.camadas) c.t += dt;
+    s.flash -= dt; if (s.reach > 0) s.reach -= dt; for (const c of s.camadas) c.t += dt;
     if (s.pausa > 0) { s.pausa -= dt; if (s.pausa <= 0) this.pedido(); return false; }
     s.left -= dt;
     if (s.left <= 0) { s.msg = 'O cliente cansou de esperar.'; Sfx.play('fail'); s.pausa = 1; s.camadas = s.made = []; s.made = []; }
@@ -10165,6 +10169,14 @@ const Cozinha = {
     const r = Vida.payShift('cozinha', s.total, s.done >= 3);
     Money.add(r.pay); S.stats.missoes++; Vida.pass(2);
     UI.banner('TURNO CONCLUÍDO', `Cozinheiro  ·  +${fmt(r.pay)}<br>${r.text}`, 'good'); Sfx.play('win'); Main.save();
+  },
+  // braço estica até a bancada; o chefe mexe a panela
+  pose(a, p) {
+    if (Interior.kind !== 'cozinha') return;
+    if (a === Interior.seller) { const T = Game.t; Object.assign(p, { armR: -1.15 + Math.sin(T * 5) * .22, elbowR: 1.0, armL: -.35, elbowL: .5, bend: .12, headX: .15 }); return; }
+    const s = this.ses; if (a !== Game.player || !s || !(s.reach > 0)) return;
+    const w = Math.sin(clamp(1 - s.reach / .45, 0, 1) * PI);
+    Object.assign(p, { armR: -1.45 * w, elbowR: .25 * w, armL: -.25 * w, elbowL: .5 * w, bend: .22 * w, lean: .05 * w });
   },
   // ----- o lanche no prato -----
   render() {
