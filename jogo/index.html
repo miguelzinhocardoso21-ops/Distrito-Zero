@@ -635,7 +635,7 @@ const CITY = 160;                                // meia largura do centro (quad
 const BOUND = 500;                               // meia largura do mundo inteiro
 
 const World = {
-  solids: [], hash: new Map(), walls: new Map(), places: {}, lamps: [], blocksInfo: [],
+  solids: [], hash: new Map(), walls: new Map(), places: {}, slots: [], lamps: [], blocksInfo: [],
   // contorno da água: segmentos com a normal virada para a terra
   addWall(ax, az, bx, bz, nx, nz, tipo) {
     const w = { ax, az, bx, bz, nx, nz, tipo };
@@ -1006,7 +1006,8 @@ function buildCity() {
     '3,4': () => { warehouse(3, 4); return ['-1,-1', '1,-1', '-1,1', '1,1']; }
   };
 
-  function car2(x, z, col) { prop(x - 1.1, z - 2.2, x + 1.1, z + 2.2, 1.1, col); mb.box(x - .95, 1.1, z - 1, x + .95, 1.8, z + 1, C.glass); }
+  // vaga com carro de verdade: o modelo completo aparece quando o jogador chega perto (ver Pop.fill)
+  function car2(x, z, col, tipos) { World.slots.push({ x, z, h: Math.random() < .5 ? 0 : PI, type: pick(tipos || ['sedan', 'hatch', 'suv', 'sedan', 'pickup', 'hatch']), color: col, v: null }); }
   function parking(bi, bj, sx, sz) {
     const qx = BLOCKS[bi] + sx * 9.5, qz = BLOCKS[bj] + sz * 9.5;
     mb.flat(qx - 9.5, qz - 9.5, qx + 9.5, qz + 9.5, .27, C.lot);
@@ -1053,7 +1054,7 @@ function buildCity() {
     const cx = BLOCKS[bi], cz = BLOCKS[bj];
     mb.flat(cx - 19, cz - 19, cx + 19, cz + 19, .27, C.lot);
     for (let k = -16; k <= 16; k += 4) { mb.flat(cx + k - .08, cz - 15, cx + k + .08, cz - 8, .29, C.white); mb.flat(cx + k - .08, cz + 8, cx + k + .08, cz + 15, .29, C.white); }
-    car2(cx - 10, cz - 11.5, hex('#8a2f2f')); car2(cx + 6, cz - 11.5, hex('#2f4f8a')); car2(cx - 2, cz + 11.5, hex('#b9bec4')); car2(cx + 14, cz + 11.5, hex('#3d6b45'));
+    car2(cx - 10, cz - 11.5, '#8a2f2f'); car2(cx + 6, cz - 11.5, '#2f4f8a'); car2(cx - 2, cz + 11.5, '#b9bec4'); car2(cx + 14, cz + 11.5, '#3d6b45');
     prop(cx - 12, cz + 1, cx - 8, cz + 2.4, 1.2, C.curb); prop(cx + 8, cz - 3, cx + 12, cz - 1.6, 1.2, C.curb); prop(cx - 1.5, cz - .7, cx + 1.5, cz + .7, 1.2, C.curb);
     World.places.lot = { x: cx, z: cz };
   }
@@ -1069,7 +1070,7 @@ function buildCity() {
   function showroom(bi, bj) {
     const cx = BLOCKS[bi], cz = BLOCKS[bj];
     mb.flat(cx, cz - 19, cx + 19, cz, .27, hex('#d7dbe0'));
-    car2(cx + 6, cz - 9, hex('#c9252b')); car2(cx + 13, cz - 9, hex('#f2c21b'));
+    car2(cx + 6, cz - 9, '#c9252b', ['sport']); car2(cx + 13, cz - 9, '#f2c21b', ['muscle', 'sport']);
     for (const x of [cx + 1, cx + 18]) { mb.box(x - .1, 0, cz - 18, x + .1, 6, cz - 17.8, C.dark); mb.box(x - .8, 5, cz - 17.9, x + .8, 6, cz - 17.8, hex('#2f7bff'), 2, false); }
   }
 
@@ -1383,12 +1384,89 @@ function buildOutskirts(K) {
   }
   box(-218, -300, 6, 6, 0, 18, hex('#efe6dc')); box(-218, -300, 11, 11, 18, 21.5, hex('#2f5b78'), 1); box(-218, -300, 12.5, 12.5, 21.5, 22.4, hex('#f6a987')); box(-218, -300, .4, .4, 22.4, 28, C.dark); box(-218, -300, .8, .8, 28, 28.8, hex('#ff3030'), 2);
   solid(-218, -300, 6, 6, 18); reserve(-218, -300, 14, 14);
-  for (const [x, z, col] of [[-270, -298, '#ff3d9a'], [-350, -335, '#2ff3e6']]) {
-    const w = hex('#f4eef2');
-    box(x, z, 19, 3, 1.4, 4.2, w); box(x + 10.4, z, 2, 2, 1.9, 3.6, hex('#2f5b78')); box(x, z, 4.4, 22, 2.2, 2.65, w); box(x - 8.4, z, 2.4, 8, 3, 3.35, w); box(x - 8.6, z, 2.6, .4, 4.2, 7.2, hex(col)); box(x, z, 19.1, 3.1, 2.6, 2.95, hex(col));
-    for (const s of [-1, 1]) { box(x + 1, z + s * 6, 3, 1.5, 1, 2.2, C.dark); box(x + 4, z + s * 1.2, .5, .5, 0, 1.4, C.dark); }
-    solid(x, z, 19, 3, 4.2); reserve(x, z, 24, 24);
+  // aviões estacionados: fuselagem redonda, asas inclinadas, motores, cauda, janelas e trem de pouso
+  function jato(cx, cz, h, o) {
+    const L = o.len, R = o.R, yc = R + 1.05, span = o.span, liv = hex(o.liv), branco = hex('#f4eef2'), cinza = hex('#8d93a0'), grafite = hex('#2a2f3d'), vidro = hex('#1d3556'), belly = hex('#c9ccd6'), pneu = hex('#17181d');
+    const ch = Math.cos(h), sh = Math.sin(h), T = p => [cx + p[0] * ch + p[2] * sh, p[1], cz - p[0] * sh + p[2] * ch];
+    const face = (a, b, c, d, col, ctr, em = 0) => {
+      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const l = Math.hypot(n[0], n[1], n[2]) || 1; n = n.map(k => k / l);
+      const m = [(a[0] + b[0] + c[0] + d[0]) / 4 - ctr[0], (a[1] + b[1] + c[1] + d[1]) / 4 - ctr[1], (a[2] + b[2] + c[2] + d[2]) / 4 - ctr[2]];
+      if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < 0) { const t = b; b = d; d = t; n = n.map(k => -k); }
+      mb.quad(a, b, c, d, n, col, em);
+    };
+    const hexa = (q, col, em = 0) => {
+      const w = q.map(T), ctr = [0, 1, 2].map(k => w.reduce((s, p) => s + p[k], 0) / 8);
+      for (const f of [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]) face(w[f[0]], w[f[1]], w[f[2]], w[f[3]], col, ctr, em);
+    };
+    const bx = (x0, y0, z0, x1, y1, z1, col, em = 0) => hexa([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], col, em);
+    // sólido de revolução: rings = [{ pts: [[x,y,z]...], col(i) }]
+    const tubo = (rings, cor) => {
+      const n = rings[0].length;
+      for (let k = 0; k < rings.length - 1; k++) {
+        const c = [0, 1, 2].map(q => (rings[k].reduce((s, p) => s + p[q], 0) + rings[k + 1].reduce((s, p) => s + p[q], 0)) / (2 * n)), ct = T(c);
+        for (let i = 0; i < n; i++) { const j = (i + 1) % n; face(T(rings[k][i]), T(rings[k][j]), T(rings[k + 1][j]), T(rings[k + 1][i]), cor(i, k, n), ct); }
+      }
+      for (const [r, nxt] of [[rings[0], rings[1]], [rings[rings.length - 1], rings[rings.length - 2]]]) {
+        const c = [0, 1, 2].map(q => r.reduce((s, p) => s + p[q], 0) / n), ct = T([0, 1, 2].map(q => (c[q] + nxt.reduce((s, p) => s + p[q], 0) / n) / 2));
+        for (let i = 0; i < n; i++) { const j = (i + 1) % n; face(T(c), T(r[i]), T(r[j]), T(r[j]), cor(i, 0, n), ct); }
+      }
+    };
+    const anelX = (x, rr, y, z, n = 14, ry = rr) => Array.from({ length: n }, (_, i) => [x, y + Math.sin(i / n * TAU) * ry, z + Math.cos(i / n * TAU) * rr]);
+    const anelZ = (z, rr, x, y, n = 10) => Array.from({ length: n }, (_, i) => [x + Math.cos(i / n * TAU) * rr, y + Math.sin(i / n * TAU) * rr, z]);
+    // fuselagem
+    const est = [[L / 2, .14, -.28], [L / 2 - .9, .55, -.2], [L / 2 - 2.4, .88, -.06], [L / 2 - 4.5, 1, 0], [-L / 2 + L * .33, 1, 0], [-L / 2 + L * .14, .62, .28], [-L / 2, .18, .62]];
+    const meio = (i, n) => Math.sin((i + .5) / n * TAU);
+    tubo(est.map(e => anelX(e[0], R * e[1], yc + R * e[2], 0, 14)), (i, k, n) => meio(i, n) < -.55 ? belly : branco);
+    const rx = x => { for (let k = 0; k < est.length - 1; k++) if (x <= est[k][0] && x >= est[k + 1][0]) return R * lerp(est[k + 1][1], est[k][1], (x - est[k + 1][0]) / (est[k][0] - est[k + 1][0])); return R * .2; };
+    const lado = (y, x) => Math.sqrt(Math.max(.01, rx(x) ** 2 - (y - yc) ** 2));          // até onde vai a lateral da fuselagem a essa altura
+    for (const sd of [-1, 1]) {
+      const x0 = L / 2 - 4.5, x1 = -L / 2 + L * .3;
+      bx(x1, yc - .5, sd > 0 ? lado(yc - .5, x1) - .02 : -lado(yc - .5, x1) - .05, x0, yc - .2, sd > 0 ? lado(yc - .5, x0) + .05 : -lado(yc - .5, x0) + .02, liv);                 // faixa da pintura
+      const n = Math.floor((x0 - x1 - 3) / 1.6);
+      for (let k = 0; k < n; k++) { const x = x0 - 1.6 - k * 1.6, z = lado(yc + .35, x); bx(x - .3, yc + .15, sd > 0 ? z - .02 : -z - .05, x + .3, yc + .62, sd > 0 ? z + .05 : -z + .02, vidro); }   // janelas
+      const zc = lado(yc + .62, L / 2 - 2.6); bx(L / 2 - 3.1, yc + .38, sd > 0 ? zc - .02 : -zc - .06, L / 2 - 2.0, yc + .92, sd > 0 ? zc + .06 : -zc + .02, vidro);             // cabine
+      const zp = lado(yc + .1, L / 2 - 5.2); bx(L / 2 - 5.9, yc - .6, sd > 0 ? zp - .03 : -zp - .06, L / 2 - 4.9, yc + .85, sd > 0 ? zp + .06 : -zp + .03, shade(branco, .86));     // porta
+    }
+    bx(L / 2 - 2.05, yc + .5, -R * .55, L / 2 - 1.3, yc + .98, R * .55, vidro);                                                                                              // para-brisa
+    // asas (baixas, inclinadas para trás) e estabilizadores
+    const asa = (sd, x0, y0, z0, fx, bx2, fy, span2, e0, e1, col) => {
+      const z1 = sd * span2, zr = sd * z0, S = [sd > 0 ? 1 : -1];
+      hexa([[x0, y0 - e0, zr], [x0 - bx2, y0 - e0, zr], [fx - bx2 * .4, fy - e1, z1], [fx, fy - e1, z1], [x0, y0 + e0, zr], [x0 - bx2, y0 + e0, zr], [fx - bx2 * .4, fy + e1, z1], [fx, fy + e1, z1]], col);
+    };
+    const wx = L * .06, wy = yc - .85, ws = span / 2;
+    for (const sd of [-1, 1]) {
+      asa(sd, wx, wy, R * .9, wx - 5.2, 4.4, wy + .75, ws, .19, .07, branco);
+      bx(wx - 5.2 - 1.6, wy + .7, sd > 0 ? ws - .12 : -ws - .05, wx - 5.2 - .05, wy + 1.75, sd > 0 ? ws + .05 : -ws + .12, liv);                                                   // pontinha da asa
+      asa(sd, -L / 2 + 2.9, yc + .5, R * .12, -L / 2 + .6, 1.7, yc + .78, 5.4 * span / 26, .12, .05, branco);                                                                     // estabilizador
+      // trem de pouso principal
+      const gx = wx - 3.6, gz = sd * 2.7;
+      bx(gx - .09, .75, gz - .09, gx + .09, yc - R * .5, gz + .09, cinza);
+      for (const dx of [-.55, .55]) tubo([anelZ(gz - .17, .46, gx + dx, .46), anelZ(gz + .17, .46, gx + dx, .46)], () => pneu);
+      // motor sob a asa
+      if (!o.fundos) {
+        const ez = sd * span * .17, t = ez / ws * sd * sd, ex = lerp(wx, wx - 5.2, Math.abs(ez) / ws) - .2, ey = lerp(wy, wy + .75, Math.abs(ez) / ws) - 1.08;
+        const mot = [[ex + 1.9, .6, grafite], [ex + 1.55, .88, liv], [ex + .6, .88, branco], [ex - 1.4, .88, branco], [ex - 2.1, .5, cinza]];
+        tubo(mot.map(m => anelX(m[0], m[1], ey, ez, 12)), (i, k) => mot[k][2]);
+        bx(ex - .5, ey + .6, ez - .13, ex + 1.3, wy - .2 + (Math.abs(ez) / ws) * .6, ez + .13, cinza);
+      }
+    }
+    if (o.fundos) for (const sd of [-1, 1]) {                                   // motores presos na traseira (jato executivo)
+      const ex = -L / 2 + L * .2, ey = yc + R * .5, ez = sd * (R + .75);
+      const mot = [[ex + 1.5, .55, grafite], [ex + 1.2, .72, liv], [ex - .3, .72, branco], [ex - 1.5, .42, cinza]];
+      tubo(mot.map(m => anelX(m[0], m[1], ey, ez, 12)), (i, k) => mot[k][2]);
+      bx(ex - .6, ey - .1, sd > 0 ? R * .55 : -R * .55 - .1, ex + .6, ey + .2, ez, cinza);
+    }
+    // deriva (leme)
+    const fb = yc + R * .5, ft = yc + R + 4.2 * R / 1.85;
+    hexa([[-L / 2 + 6 * R / 1.85, fb, -.17], [-L / 2 + 1.2, fb, -.17], [-L / 2 + 1.2, fb, .17], [-L / 2 + 6 * R / 1.85, fb, .17], [-L / 2 + 3.1, ft, -.08], [-L / 2 + .6, ft, -.08], [-L / 2 + .6, ft, .08], [-L / 2 + 3.1, ft, .08]], liv);
+    // trem de pouso do nariz
+    { const gx = L / 2 - 4.7; bx(gx - .08, .6, -.08, gx + .08, yc - R * .55, .08, cinza); for (const z of [-.4, .4]) tubo([anelZ(z - .1, .36, gx, .36), anelZ(z + .1, .36, gx, .36)], () => pneu); }
+    solid(cx, cz, Math.abs(ch) > .7 ? L : 2 * R, Math.abs(ch) > .7 ? 2 * R : L, yc + R);
+    reserve(cx, cz, Math.max(L, span) + 8, Math.max(L, span) + 8);
   }
+  jato(-270, -298, 0, { len: 25, R: 1.85, span: 26, liv: '#ff3d9a' });
+  jato(-350, -334, PI, { len: 16, R: 1.3, span: 16, liv: '#1fd2c4', fundos: true });
   // posto de gasolina
   patch(-48, -220, -10, -188, concrete, -.015);
   for (const x of [-43, -27]) for (const z of [-210, -198]) { box(x, z, .5, .5, 0, 5, C.white); solid(x, z, .5, .5, 1); }
@@ -4460,8 +4538,16 @@ const Pop = {
       const v = new Vehicle(pick(['hatch', 'hatch', 'sedan', 'sedan', 'taxi', 'taxi', 'pickup', 'muscle', 'suv', 'suv', 'van', 'classic', 'truck', 'ambulance', 'cabrio', 'sport', 'limo']), s.x, s.z, s.h);
       v.ai = makeCarAI('cruise', s.a, s.b, rand(8, 11)); v.vx = Math.sin(s.h) * 7; v.vz = Math.cos(s.h) * 7; v.traffic = true; Game.vehicles.push(v); traffic++;
     }
+    // carros das vagas de estacionamento e da concessionária: aparecem quando você chega perto
+    for (const sl of World.slots) {
+      if (dist(sl.x, sl.z, p.x, p.z) > 140) continue;
+      if (sl.v && Game.vehicles.includes(sl.v)) continue;
+      if (sl.v && sl.tirou === S.day) continue;
+      if (Game.vehicles.some(v => dist(v.x, v.z, sl.x, sl.z) < 3.5)) continue;
+      const v = new Vehicle(sl.type, sl.x, sl.z, sl.h, sl.color); v.parked = true; v.lote = true; Game.vehicles.push(v); sl.v = v;
+    }
     // carros estacionados junto ao meio-fio
-    let parked = Game.vehicles.filter(v => v.parked && !v.wreck).length;
+    let parked = Game.vehicles.filter(v => v.parked && !v.wreck && !v.lote).length;
     const near = Graph.edges.filter(([i]) => dist(Graph.nodes[i].x, Graph.nodes[i].z, p.x, p.z) < 130);
     for (let t = 0; t < 20 && parked < 7 && near.length; t++) {
       const [i, j] = pick(near), flip = Math.random() < .5, A = Graph.nodes[flip ? j : i], B = Graph.nodes[flip ? i : j], len = dist(A.x, A.z, B.x, B.z);
