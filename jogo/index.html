@@ -4263,9 +4263,10 @@ function updatePed(a, dt) {
     ai.bump = (ai.bump || 0) - dt;
     if (ai.bump < 0) { ai.bump = .4; ai.veer = World.ray(a.x, a.z, a.x + Math.sin(ang) * 3, a.z + Math.cos(ang) * 3, .5, .8, .8) < 1 ? pick([-1.6, 1.6]) : 0; }
     walk(a, Math.sin(ang), Math.cos(ang), 5.2, dt);
-    if (ai.panic <= 0) { const s = spawnPedPath(a); Object.assign(ai, s); }
+    if (ai.panic <= 0) { const s = spawnPedPath(a); Object.assign(ai, s); ai.rota = null; }
     return;
   }
+  if (a.res && Rotina.andar(a, dt)) return;
   const w = Walks.list[ai.path], q = w.pts[ai.wp], dx = q[0] - a.x, dz = q[1] - a.z, d = Math.hypot(dx, dz);
   if (d < .8) {
     const links = w.links[ai.wp];
@@ -4447,10 +4448,12 @@ const Pop = {
     }
     Game.actors = Game.actors.filter(a => !a.remove); Game.vehicles = Game.vehicles.filter(v => !v.remove);
     let peds = Game.actors.filter(a => a.team === 'civ' && !a.dead).length, patrol = Game.actors.filter(a => a.team === 'cop' && a.ai.type === 'ped').length;
-    for (let t = 0; t < 40 && (peds < 15 || patrol < 2); t++) {
+    for (let t = 0; t < 40 && patrol < 2; t++) {
       const q = Walks.random(initial ? 14 : 45, 90); if (!q) break;
-      if (patrol < 2) { spawnPed(q.x, q.z, true); patrol++; } else { spawnPed(q.x, q.z, false); peds++; }
+      spawnPed(q.x, q.z, true); patrol++;
     }
+    const quer = S.time < 5.5 ? 6 : 15;       // madrugada: rua quase vazia
+    if (peds < quer) Rotina.chamar(Math.min(quer - peds, initial ? 15 : 3), initial ? 14 : 45, 90);      // moradores com rotina: só aparece quem está na rua nesse horário
     let traffic = Game.vehicles.filter(v => v.ai && v.ai.mode === 'cruise').length;
     for (let t = 0; t < 4 && traffic < 7; t++) {
       const s = Roads.randomSpot(initial ? 25 : 60, 115); if (!s) continue;
@@ -4870,7 +4873,7 @@ const NPC = {
     if (close && !armed && !p.car && Math.random() < .12 && this.ready('idle', 8)) {
       const a = close[1], suit = Game.player.look.top === 'terno', bare = Game.player.look.top === 'regata';
       if (Police.stars > 0) { this.flee(a, 6, LINES.wanted); this.maybeReport(a, .4); }
-      else this.say(a, this.mind(a).memory ? ['Você de novo não...', 'Fica longe de mim.'] : suit && Math.random() < .6 ? LINES.suit : bare && Math.random() < .6 ? LINES.tough : S.time < 6 || S.time > 19 ? LINES.night : LINES.day);
+      else this.say(a, this.mind(a).memory ? ['Você de novo não...', 'Fica longe de mim.'] : suit && Math.random() < .6 ? LINES.suit : bare && Math.random() < .6 ? LINES.tough : Rotina.fala(a) || (S.time < 6 || S.time > 19 ? LINES.night : LINES.day));
     }
     if (calm.length > 1 && Police.stars === 0 && this.ready('chat', 3)) {
       for (const [d, a] of calm) {
@@ -9524,6 +9527,157 @@ const Nado = {
     }
     drawFx();
     R.flush();
+  }
+};
+// ===== Rotina dos moradores =====
+// Cada morador tem casa, trabalho e horários próprios: acorda, sai pra trabalhar, volta, passa a noite perto de casa e dorme.
+// Quem está dormindo (ou ainda se arrumando) fica dentro de casa e não aparece na rua.
+const Rotina = {
+  lista: null,
+  N: 1400,
+  // grupos de calçadas que se alcançam andando (ilhas e trechos soltos ficam de fora das rotas uns dos outros)
+  grupos() {
+    const W = Walks.list, off = []; let k = 0; for (const w of W) { off.push(k); k += w.pts.length; }
+    this.off = off; this.total = k;
+    const pai = Array.from({ length: k }, (_, i) => i), raiz = x => { while (pai[x] !== x) x = pai[x] = pai[pai[x]]; return x; };
+    W.forEach((w, p) => w.pts.forEach((_, i) => {
+      const a = off[p] + i, n = w.pts.length;
+      pai[raiz(a)] = raiz(off[p] + (i + 1 < n ? i + 1 : w.closed ? 0 : i));
+      for (const [p2, j2] of w.links[i]) pai[raiz(a)] = raiz(off[p2] + j2);
+    }));
+    this.comp = id => raiz(id);
+  },
+  noPerto(x, z, c) {       // ponto de calçada mais perto, dentro do grupo c
+    let best = null, bd = 1e12;
+    for (const q of Walks.all) { if (this.comp(this.off[q[0]] + q[1]) !== c) continue; const d = (q[2] - x) ** 2 + (q[3] - z) ** 2; if (d < bd) { bd = d; best = q; } }
+    return best;
+  },
+  pronto() {
+    if (this.lista) return;
+    this.grupos();
+    const rng = seeded(7310241), all = Walks.all, L = [];
+    const rr = (a, b) => a + (b - a) * rng();
+    for (let i = 0; i < this.N; i++) {
+      const h = all[Math.floor(rng() * all.length)], gc = this.comp(this.off[h[0]] + h[1]);
+      let w = h;
+      for (let t = 0; t < 60; t++) { const c = all[Math.floor(rng() * all.length)]; const d = Math.hypot(c[2] - h[2], c[3] - h[3]); if (d > 70 && d < 360 && this.comp(this.off[c[0]] + c[1]) === gc) { w = c; break; } }
+      const noturno = rng() < .18;
+      const r = {
+        id: i, gc, hx: h[2], hz: h[3], tx: w[2], tz: w[3], noturno, look: null, ator: null,
+        acordar: noturno ? rr(13, 16.5) : rr(5.2, 8.8),       // hora em que levanta
+        arrumar: rr(.4, 1),                                   // tempo até sair de casa
+        trabalho: rr(5.5, 8.2),                               // horas trabalhando
+        sono: rr(6.5, 9)                                      // horas dormindo
+      };
+      const d = Math.hypot(r.tx - r.hx, r.tz - r.hz);
+      r.cam = clamp(d / 300, .25, .65);                       // horas na ida e na volta
+      r.vel = clamp(d / (r.cam * 95), 1.9, 4.4);              // mais ou menos a velocidade que cumpre o horário
+      L.push(r);
+    }
+    this.lista = L;
+  },
+  // fase do dia do morador: 'casa' | 'ida' | 'trabalho' | 'volta' | 'livre' | 'dorme', e quanto da fase já passou (0..1)
+  fase(r, t = S.time) {
+    const u = (t - r.acordar + 48) % 24;
+    let a = r.arrumar;
+    if (u < a) return ['casa', 0];
+    if (u < (a += r.cam)) return ['ida', 1 - (a - u) / r.cam];
+    if (u < (a += r.trabalho)) return ['trabalho', 0];
+    if (u < (a += r.cam)) return ['volta', 1 - (a - u) / r.cam];
+    if (u < 24 - r.sono) return ['livre', 0];
+    return ['dorme', 0];
+  },
+  dentro(f) { return f === 'casa' || f === 'dorme'; },
+  // onde o morador deveria estar agora
+  lugar(r) {
+    const [f, k] = this.fase(r);
+    if (f === 'ida') return { f, x: lerp(r.hx, r.tx, k), z: lerp(r.hz, r.tz, k) };
+    if (f === 'volta') return { f, x: lerp(r.tx, r.hx, k), z: lerp(r.tz, r.hz, k) };
+    if (f === 'trabalho') return { f, x: r.tx, z: r.tz };
+    return { f, x: r.hx, z: r.hz };
+  },
+  // coloca na cidade até n moradores que estejam na rua nesse horário, a uma boa distância do jogador
+  chamar(n, minD, maxD) {
+    this.pronto();
+    const p = Game.player, usados = new Set(), el = [];
+    for (const a of Game.actors) if (a.res) usados.add(a.res.id);
+    for (const r of this.lista) {
+      if (usados.has(r.id) || Math.abs(r.hx - p.x) > maxD + 400 && Math.abs(r.tx - p.x) > maxD + 400) continue;
+      const q = this.lugar(r);
+      if (this.dentro(q.f) || Math.abs(q.x - p.x) > maxD + 8 || Math.abs(q.z - p.z) > maxD + 8) continue;
+      el.push([r, q]);
+    }
+    let feitos = 0;
+    while (el.length && feitos < n) {
+      const [r, q] = el.splice(Math.floor(Math.random() * el.length), 1)[0];
+      const solto = q.f === 'ida' || q.f === 'volta' ? 0 : 7;      // quem está parado por ali espalha um pouco
+      const x = q.x + rand(-solto, solto), z = q.z + rand(-solto, solto), d = dist(x, z, p.x, p.z);
+      if (d < minD || d > maxD) continue;
+      const w = this.noPerto(x, z, r.gc); if (!w) continue;
+      if (dist(w[2], w[3], p.x, p.z) < minD) continue;
+      const a = spawnPed(w[2], w[3], false);
+      if (r.look) a.look = r.look; else r.look = a.look;
+      a.res = r; r.ator = a; a.ai.speed = rand(1.4, 2); a.ai.path = w[0]; a.ai.wp = w[1]; feitos++;
+    }
+    return feitos;
+  },
+  // menor caminho pelas calçadas (A*): devolve a lista de pontos [caminho, índice] do ponto atual até o mais perto do destino
+  achar(p0, i0, tx, tz) {
+    const L = Walks.list;
+    const id = (p, i) => this.off[p] + i, gn = this.noPerto(tx, tz, this.comp(id(p0, i0))), g = { path: gn[0], wp: gn[1] }, gid = id(g.path, g.wp), gp = L[g.path].pts[g.wp];
+    const h = (p, i) => { const q = L[p].pts[i]; return Math.hypot(q[0] - gp[0], q[1] - gp[1]); };
+    const cost = new Map(), from = new Map(), heap = [], push = (f, p, i) => { heap.push([f, p, i]); let c = heap.length - 1; while (c > 0) { const u = (c - 1) >> 1; if (heap[u][0] <= heap[c][0]) break; [heap[u], heap[c]] = [heap[c], heap[u]]; c = u; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { let l = 2 * c + 1, r = l + 1, m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
+    cost.set(id(p0, i0), 0); push(h(p0, i0), p0, i0);
+    for (let n = 0; heap.length && n < 9000; n++) {
+      const [, p, i] = pop(), cid = id(p, i), w = L[p], np = w.pts.length, q = w.pts[i];
+      if (cid === gid) { const out = []; let c = cid, pp = p, ii = i; for (;;) { out.push([pp, ii]); const f = from.get(c); if (!f) break; [pp, ii] = f; c = id(pp, ii); } return out.reverse(); }
+      const viz = [];
+      for (const k of [1, -1]) { let j = i + k; if (w.closed) j = (j + np) % np; else if (j < 0 || j >= np) continue; viz.push([p, j]); }
+      for (const l of w.links[i]) viz.push(l);
+      for (const [p2, j2] of viz) {
+        const r = L[p2].pts[j2], c2 = cost.get(cid) + Math.hypot(r[0] - q[0], r[1] - q[1]), k2 = id(p2, j2);
+        if (cost.has(k2) && cost.get(k2) <= c2) continue;
+        cost.set(k2, c2); from.set(k2, [p, i]); push(c2 + h(p2, j2), p2, j2);
+      }
+    }
+    return null;
+  },
+  // anda pelas calçadas até o destino seguindo o caminho calculado
+  rumo(a, tx, tz, spd, dt) {
+    const ai = a.ai, chave = (tx | 0) + ',' + (tz | 0);
+    if (ai.rotaPara !== chave || !ai.rota) { ai.rotaPara = chave; ai.rota = this.achar(ai.path, ai.wp, tx, tz); ai.ri = 0; }
+    if (!ai.rota) { chaseTo(a, tx, tz, spd, dt); return; }
+    if (ai.ri >= ai.rota.length) { chaseTo(a, tx, tz, spd, dt); return; }
+    const [p, i] = ai.rota[ai.ri], q = Walks.list[p].pts[i], dx = q[0] - a.x, dz = q[1] - a.z, d = Math.hypot(dx, dz);
+    if (d < .8) { ai.path = p; ai.wp = i; ai.ri++; return; }
+    walk(a, dx / d, dz / d, spd, dt);
+  },
+  // comportamento de quem tem rotina; devolve true quando já cuidou do movimento neste quadro
+  andar(a, dt) {
+    const r = a.res, ai = a.ai, [f] = this.fase(r);
+    if (this.dentro(f)) {                       // hora de entrar em casa
+      const d = dist(a.x, a.z, r.hx, r.hz);
+      if (d < 2.2) { a.remove = true; return true; }
+      this.rumo(a, r.hx, r.hz, 2.6 * Clima.pressa(a), dt); return true;
+    }
+    if (f === 'ida' || f === 'volta') {
+      const tx = f === 'ida' ? r.tx : r.hx, tz = f === 'ida' ? r.tz : r.hz;
+      if (dist(a.x, a.z, tx, tz) > 7) { this.rumo(a, tx, tz, r.vel * Clima.pressa(a), dt); return true; }
+      return false;
+    }
+    const ax = f === 'trabalho' ? r.tx : r.hx, az = f === 'trabalho' ? r.tz : r.hz;      // parado por perto: não se afasta do trabalho/casa
+    if (dist(a.x, a.z, ax, az) > 26) { this.rumo(a, ax, az, 2.3 * Clima.pressa(a), dt); return true; }
+    return false;
+  },
+  fala(a) {
+    if (!a.res || Math.random() < .4) return null;
+    const [f] = this.fase(a.res);
+    if (f === 'ida') return ['Tô atrasado pro serviço!', 'Preciso chegar no trabalho.', 'Mais um dia de trabalho...'];
+    if (f === 'trabalho') return ['Tô de pausa, mas já volto pro serviço.', 'O expediente hoje não acaba...'];
+    if (f === 'volta') return ['Hoje foi puxado. Quero chegar em casa.', 'Só quero um banho e a cama.'];
+    if (f === 'livre') return S.time > 21 || S.time < 4 ? ['Já já vou dormir.', 'Amanhã cedo tem trabalho.'] : ['Folga merecida.', 'Dei uma saída depois do serviço.'];
+    return null;
   }
 };
 // ===== Dia e noite =====
