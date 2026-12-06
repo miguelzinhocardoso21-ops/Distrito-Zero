@@ -1709,6 +1709,11 @@ const Sfx = {
       case 'pistola': N(.14, 2600, .55 * v); T(190, .1, .35 * v, 'square', 60); break;
       case 'smg': N(.08, 3000, .38 * v); T(230, .05, .2 * v, 'square', 90); break;
       case 'escopeta': N(.32, 1400, .85 * v); T(90, .25, .6 * v, 'sawtooth', 35); break;
+      case 'revolver': N(.16, 2300, .62 * v); T(150, .13, .45 * v, 'square', 45); break;
+      case 'dupla': N(.38, 1200, .95 * v); T(80, .3, .65 * v, 'sawtooth', 30); break;
+      case 'ak': N(.15, 2300, .62 * v); T(165, .09, .42 * v, 'sawtooth', 55); break;
+      case 'sniper': N(.34, 1700, .85 * v); T(105, .32, .55 * v, 'sawtooth', 28); N(.2, 900, .3 * v, 'bandpass', .12); break;
+      case 'slash': N(.1, 3500, .42 * v, 'highpass'); T(720, .06, .2 * v, 'triangle', 380); break;
       case 'fuzil': N(.16, 2200, .6 * v); T(150, .1, .4 * v, 'sawtooth', 50); break;
       case 'reload': N(.05, 3500, .25 * v, 'highpass'); N(.06, 2500, .3 * v, 'highpass', .18); break;
       case 'magout': N(.06, 2200, .3 * v, 'highpass'); T(300, .06, .18 * v, 'square', 150); break;
@@ -1928,7 +1933,7 @@ function drawHumanoid(L, x, y, z, h, s, p, flash, detail) {
     if (st === 'uniforme') { G.cube(.2, 1.56, .215, .12, .13, .03, c('#f2c744'), em); G.cube(0, .98, 0, .66, .12, .4, dark, em); }
   }
   // armas guardadas: nas costas e no coldre
-  if (p.back) { G.push(); G.t(0, 1.38, -.35); G.rz(.7); G.t(0, p.back === 'taco' ? 1.3 : 1.08, -.02); drawHeldWeapon(p.back, c, true); G.pop(); }
+  if (p.back) { G.push(); G.t(0, 1.38, -.35); G.rz(.7); G.t(0, WEAPONS[p.back].swing ? 1.3 : 1.08, -.02); drawHeldWeapon(p.back, c, true); G.pop(); }
   if (p.hip) { G.push(); G.t(-.38, .88, -.02); G.t(0, .92, -.02); drawHeldWeapon(p.hip, c, true); G.pop(); }
   if (p.pack) { G.push(); G.t(0, 1.34, -.43); G.rz(.35); G.s(p.pack, p.pack, p.pack); G.cube(0, 0, 0, .74, .52, .4, c('#2f5d3a'), em); G.cube(0, 0, -.21, .22, .28, .02, c('#f2d13c'), 1); G.cube(-.24, .3, .06, .1, .16, .4, c('#17301f'), em); G.pop(); }
   if (p.umbrella) { G.push(); drawUmbrella(p.umbrella, em); G.pop(); }
@@ -1989,6 +1994,12 @@ function drawHeldWeapon(w, c, flat) {
   else if (w === 'lanche') { G.cube(0, -.04, .07, .22, .09, .22, c('#e0a054')); G.cube(0, .03, .07, .24, .05, .24, c('#6b3420')); G.cube(0, .09, .07, .22, .08, .22, c('#e8ac5c')); }
   else if (w === 'fone') { G.cube(0, -.04, .09, .11, .26, .06, black); G.cube(0, -.04, .125, .08, .2, .01, c('#7fd8ff'), 1); }
   else if (w === 'taco') { if (!flat) G.rx(-1.25); G.cube(0, -.22, 0, .08, .4, .08, black); G.cube(0, -.72, 0, .15, .66, .15, wood); }
+  else if (w === 'faca') { if (!flat) G.rx(-1.25); G.cube(0, -.1, 0, .07, .2, .07, black); G.cube(0, -.21, 0, .16, .04, .08, metal); G.cube(0, -.42, 0, .04, .38, .09, c('#d8dde6')); }
+  else if (w === 'katana') { if (!flat) G.rx(-1.25); G.cube(0, -.2, 0, .07, .4, .07, black); G.cube(0, -.42, 0, .22, .04, .12, c('#c9a227')); G.cube(0, -1.0, 0, .04, 1.15, .1, c('#e2e7ee')); G.cube(0, -.52, .01, .045, .08, .105, c('#aeb6c2')); }
+  else if (w === 'revolver') { G.cube(0, -.18, .05, .09, .42, .11, metal); G.cube(0, -.05, .05, .15, .14, .14, black); G.cube(0, 0, -.03, .09, .15, .13, wood); }
+  else if (w === 'dupla') { G.cube(-.045, -.32, .07, .07, .62, .08, metal); G.cube(.045, -.32, .07, .07, .62, .08, metal); G.cube(0, -.05, .05, .13, .14, .12, black); G.cube(0, .07, .01, .1, .22, .15, wood); }
+  else if (w === 'ak') { G.cube(0, -.26, .07, .11, .5, .14, metal); G.cube(0, -.58, .08, .1, .3, .13, wood); G.cube(0, -.88, .08, .05, .26, .05, black); G.cube(0, -.2, -.1, .07, .28, .1, black); G.cube(0, .08, .03, .1, .3, .15, wood); G.cube(0, -.12, .17, .05, .1, .05, black); }
+  else if (w === 'sniper') { G.cube(0, -.32, .07, .1, .78, .12, black); G.cube(0, -.95, .08, .05, .55, .05, metal); G.cube(0, -.3, .17, .07, .32, .07, metal); G.cube(0, -.15, .17, .075, .06, .075, c('#5fd0ff'), 1); G.cube(0, .1, .03, .1, .32, .15, black); G.cube(0, -.2, -.1, .07, .16, .1, black); }
   else if (w === 'pistola') { G.cube(0, -.15, .05, .1, .34, .12, metal); G.cube(0, -.02, -.02, .09, .12, .14, black); }
   else if (w === 'smg') { G.cube(0, -.2, .06, .13, .46, .17, metal); G.cube(0, -.2, -.1, .08, .12, .24, black); G.cube(0, -.48, .08, .07, .14, .07, black); }
   else if (w === 'escopeta') { G.cube(0, -.35, .07, .09, .82, .09, metal); G.cube(0, -.32, 0, .12, .3, .1, wood); G.cube(0, .06, .02, .1, .26, .16, wood); }
@@ -2051,7 +2062,7 @@ function drawPickup(p) {
 const SWAP = .48;                                            // tempo de sacar / guardar arma
 const smooth01 = x => x * x * (3 - 2 * x);
 const ramp = (x, a, b) => smooth01(clamp((x - a) / (b - a), 0, 1));
-const backGun = w => w === 'taco' || w === 'fuzil' || w === 'escopeta' || w === 'smg';
+const backGun = w => w === 'taco' || w === 'fuzil' || w === 'escopeta' || w === 'smg' || w === 'katana' || w === 'dupla' || w === 'ak' || w === 'sniper';
 
 function stepAnim(a, dt) {
   if (a.aseed === undefined) Object.assign(a, { aseed: Math.random() * 100, wPrev: a.weapon, hPrev: a.h, mPrev: 0, bank: 0, acc: 0, swapT: 0, pickT: 0 });
@@ -2132,7 +2143,7 @@ function drawActor(a, detail) {
   if (a.seq) return drawSeq(a);
   if (a.car) return;
   if (a.dead && a.deadT > 9 && (a.deadT * 8 | 0) % 2) return;
-  const thr = isThrown(a.weapon), gun = a.weapon !== 'punho' && a.weapon !== 'taco' && !thr;
+  const thr = isThrown(a.weapon), gun = !WEAPONS[a.weapon].melee && !thr;
   const p = { phase: a.phase, amt: clamp(a.moving / 4.5, 0, 1), fall: a.fall, roll: 0, sit: false, twist: 0, spread: .03, weapon: a.weapon, armR: 0, armL: 0, lean: 0, headX: 0, headY: 0, bend: 0, breath: 0 };
   const alive = !a.dead && a.fall < .5, T = Game.t + (a.aseed || 0);
   const still = alive ? clamp(1 - a.moving / 1.2, 0, 1) : 0, br = Math.sin(T * 1.9);
@@ -3681,15 +3692,21 @@ const Boom = {
 // ===== Combate =====
 const WEAPONS = {
   punho:    { name: 'Punhos', melee: true, dmg: 13, range: 2.2, rate: .34, price: 0 },
-  taco:     { name: 'Taco', melee: true, dmg: 30, range: 2.8, rate: .52, price: 350, desc: 'Derruba no primeiro golpe.' },
+  taco:     { name: 'Taco', melee: true, swing: true, hit: 'bat', dmg: 30, range: 2.8, rate: .52, price: 350, desc: 'Derruba no primeiro golpe.' },
   pistola:  { name: 'Pistola', dmg: 22, rate: .28, spread: .016, range: 46, mag: 12, reload: .95, kick: .8, price: 900, pack: 36, packPrice: 90, desc: 'Precisa e confiável.' },
   smg:      { name: 'Submetralhadora', dmg: 11, rate: .09, spread: .05, range: 40, mag: 30, reload: 1.25, kick: .45, price: 2800, pack: 90, packPrice: 180, auto: true, desc: 'Rajada rápida. Ótima no carro.' },
   escopeta: { name: 'Escopeta', dmg: 13, pellets: 7, rate: .8, spread: .12, range: 25, mag: 6, reload: 1.5, kick: 1.6, push: 3.2, price: 3800, pack: 18, packPrice: 150, desc: 'Devastadora de perto.' },
   fuzil:    { name: 'Fuzil', dmg: 26, rate: .13, spread: .02, range: 70, mag: 30, reload: 1.45, kick: .7, price: 9000, pack: 60, packPrice: 260, auto: true, desc: 'Alcance e força.' },
   granada:  { name: 'Granada', thrown: true, rate: .85, range: 30, mag: 99, reload: 0, price: 700, pack: 3, packPrice: 420, desc: 'Explode em 2 segundos. Quica no chão.' },
-  molotov:  { name: 'Molotov', thrown: true, rate: .9, range: 30, mag: 99, reload: 0, price: 450, pack: 3, packPrice: 270, desc: 'Quebra e espalha fogo onde cair.' }
+  molotov:  { name: 'Molotov', thrown: true, rate: .9, range: 30, mag: 99, reload: 0, price: 450, pack: 3, packPrice: 270, desc: 'Quebra e espalha fogo onde cair.' },
+  faca:     { name: 'Faca', melee: true, swing: true, hit: 'slash', dmg: 20, range: 2, rate: .26, price: 200, desc: 'Curta e muito rápida.' },
+  katana:   { name: 'Katana', melee: true, swing: true, hit: 'slash', dmg: 46, range: 3, rate: .46, price: 3200, desc: 'Lâmina longa. Corta forte.' },
+  revolver: { name: 'Revólver', dmg: 48, rate: .55, spread: .008, range: 60, mag: 6, reload: 1.7, kick: 1.1, price: 2600, pack: 24, packPrice: 130, desc: 'Tiro pesado e certeiro.' },
+  dupla:    { name: 'Escopeta cano duplo', dmg: 15, pellets: 9, rate: .55, spread: .15, range: 22, mag: 2, reload: 1.6, kick: 1.9, push: 4, price: 4500, pack: 12, packPrice: 140, desc: 'Dois tiros brutais de perto.' },
+  ak:       { name: 'Fuzil AK', dmg: 31, rate: .12, spread: .032, range: 65, mag: 30, reload: 1.5, kick: .85, price: 11500, pack: 60, packPrice: 280, auto: true, desc: 'Rajada pesada e barulhenta.' },
+  sniper:   { name: 'Sniper', dmg: 95, rate: 1.25, spread: .002, range: 130, mag: 5, reload: 2.2, kick: 1.5, price: 16000, pack: 15, packPrice: 320, desc: 'Um tiro, longe, muito dano.' }
 };
-const WORDER = ['punho', 'taco', 'pistola', 'smg', 'escopeta', 'fuzil', 'granada', 'molotov'];
+const WORDER = ['punho', 'taco', 'pistola', 'smg', 'escopeta', 'fuzil', 'granada', 'molotov', 'faca', 'katana', 'revolver', 'dupla', 'ak', 'sniper'];
 const ENEMY_DMG = { punho: 11, taco: 19, pistola: 10, smg: 6, escopeta: 22, fuzil: 11 };
 // fôlego: gasto ao correr e esquivar, volta sozinho
 const STAMINA = { run: 11, roll: 14, regen: 28, wait: .8, rest: 25 };
@@ -3827,7 +3844,7 @@ const Combat = {
     muzzleFx(p, yaw, mx, mz, w);
     p.heat = Math.min(1, (p.heat || 0) + (w.kick || 1) * .4);
     if (w.push && !p.car) { p.vx -= Math.sin(yaw) * w.push; p.vz -= Math.cos(yaw) * w.push; }      // coice da escopeta empurra para trás
-    Sfx.play(p.weapon, 1); Game.shake = Math.max(Game.shake, { escopeta: .48, smg: .15, fuzil: .22 }[p.weapon] || .2);      // a tela treme no tiro
+    Sfx.play(p.weapon, 1); Game.shake = Math.max(Game.shake, { escopeta: .48, dupla: .55, smg: .15, fuzil: .22, ak: .2, revolver: .25, sniper: .5 }[p.weapon] || .2);      // a tela treme no tiro
     makeNoise(p.x, p.z, 34); Police.crime('shoot', p.x, p.z);
     if (am.mag === 0 && am.res > 0) this.reload();
   },
@@ -3842,7 +3859,7 @@ const Combat = {
       if (ang < 2 && score < bs) { bs = score; tgt = a; }
     }
     p.combo = p.comboT > 0 ? (p.combo + 1) % 3 : 0;
-    p.atkKind = p.weapon === 'taco' ? 'taco' : ['dir', 'esq', 'chute'][p.combo];
+    p.atkKind = WEAPONS[p.weapon].swing ? 'taco' : ['dir', 'esq', 'chute'][p.combo];
     p.atkDur = w.rate * (p.combo === 2 ? 1.4 : 1); p.atk = p.atkDur; p.atkHit = false; p.cool = p.atkDur * .9; p.comboT = p.atkDur + .45;
     if (tgt) {
       const d = dist(p.x, p.z, tgt.x, tgt.z); p.h = Math.atan2(tgt.x - p.x, tgt.z - p.z);
@@ -3865,10 +3882,10 @@ const Combat = {
       }
       for (const c of Game.cases) if (!c.broken && inArc(c, w.range + .4)) { hitCase(c, w.dmg); n++; }
       if (!n) for (const v of Game.vehicles) if (v.circles().some(c => dist(a.x, a.z, c.x, c.z) < c.r + w.range * .75 && Math.abs(angDiff(Math.atan2(c.x - a.x, c.z - a.z), a.h)) < 1)) { damageVehicle(v, w.dmg * .35, a); NPC.carHit(v, 9); spark(a.x + dx * 1.3, 1, a.z + dz * 1.3, hex('#ffd27a'), 4); n++; break; }
-      if (n) { Sfx.play(a.weapon === 'taco' ? 'bat' : 'punch'); Game.shake = Math.max(Game.shake, finisher ? .3 : .13); Game.hitStop = finisher ? .07 : .035; }
+      if (n) { Sfx.play(WEAPONS[a.weapon].hit || 'punch'); Game.shake = Math.max(Game.shake, finisher ? .3 : .13); Game.hitStop = finisher ? .07 : .035; }
     } else {
       const p = Game.player;
-      if (!p.car && !p.dead && p.down <= 0 && inArc(p, w.range + .25) && damageActor(p, (ENEMY_DMG[a.weapon] || 8) * (a.dmgK || 1), a, { type: 'melee', dx, dz, knock: a.heavy && Math.random() < .35, force: 9 })) Sfx.play(a.weapon === 'taco' ? 'bat' : 'punch', .8);
+      if (!p.car && !p.dead && p.down <= 0 && inArc(p, w.range + .25) && damageActor(p, (ENEMY_DMG[a.weapon] || 8) * (a.dmgK || 1), a, { type: 'melee', dx, dz, knock: a.heavy && Math.random() < .35, force: 9 })) Sfx.play(WEAPONS[a.weapon].hit || 'punch', .8);
     }
   },
   roll(mx, mz) {
@@ -4383,7 +4400,7 @@ function updateFighter(a, dt) {
     if (a.windup > 0) {
       a.windup -= dt; face(a, p.x, p.z, dt, 6);
       if (d > 1.4 && !p.car) walk(a, (p.x - a.x) / d, (p.z - a.z) / d, 2.8, dt);
-      if (a.windup <= 0) { a.atk = a.atkDur = .42; a.atkHit = false; a.atkKind = a.weapon === 'taco' ? 'taco' : pick(['dir', 'esq']); a.cool = a.heavy ? rand(.4, .75) : rand(.7, 1.35); Sfx.play('swing', nearVol(a.x, a.z, 25)); }
+      if (a.windup <= 0) { a.atk = a.atkDur = .42; a.atkHit = false; a.atkKind = WEAPONS[a.weapon].swing ? 'taco' : pick(['dir', 'esq']); a.cool = a.heavy ? rand(.4, .75) : rand(.7, 1.35); Sfx.play('swing', nearVol(a.x, a.z, 25)); }
     } else if (d > reach || !ai.los) { const q = ai.los ? NPC.approach(a, d) : p; chaseTo(a, q.x, q.z, spd, dt); }
     else {
       face(a, p.x, p.z, dt);
@@ -5906,7 +5923,13 @@ const WICONS = {
   pistola: '<path d="M5 6H58V8H61V14H5Z"/><path d="M11 15H57L63 30H50L45 20H41C39 25 29 25 29 18V15ZM32 18C33 22 37 22 39 18Z" fill-rule="evenodd"/><path d="M8 3H12V6H8ZM52 3H57V6H52Z"/>',
   smg: '<path d="M3 10H13V14H3ZM13 7H48V17H13ZM25 18H33V31H25ZM39 18H47L51 29H44ZM49 9H62V24H57V13H49Z"/><path d="M20 3H25V7H20Z"/>',
   escopeta: '<path d="M2 8H40V12H2ZM13 13H30V19H13ZM6 13H12V16H6ZM31 13H40V16H31ZM41 8H50V18H41ZM51 10L63 14V26H56L45 19H51Z"/>',
-  fuzil: '<path d="M1 11H14V14H1ZM4 7H7V11H4ZM15 9H30V17H15ZM31 8H47V18H31ZM33 19H41L37 31H29ZM42 19H47L51 28H45ZM48 10H63V23H57L48 15Z"/><path d="M32 3H44V7H32Z"/>'
+  fuzil: '<path d="M1 11H14V14H1ZM4 7H7V11H4ZM15 9H30V17H15ZM31 8H47V18H31ZM33 19H41L37 31H29ZM42 19H47L51 28H45ZM48 10H63V23H57L48 15Z"/><path d="M32 3H44V7H32Z"/>',
+  faca: '<path d="M2 18L26 11H34V21H26Z"/><path d="M36 10H42V22H36ZM43 12H61V20H43Z"/>',
+  katana: '<path d="M1 20L40 15V19L2 22Z"/><path d="M41 12H44V23H41ZM45 15H62V20H45Z"/>',
+  revolver: '<path d="M4 7H48V13H4Z"/><path d="M26 13H42V21H26ZM44 12H60L62 18L52 30H44L50 18Z"/>',
+  dupla: '<path d="M2 8H38V12H2ZM2 13H38V17H2ZM39 8H48V19H39ZM49 11L62 17V28H55L46 20Z"/>',
+  ak: '<path d="M1 11H18V14H1ZM18 9H34V17H18ZM35 8H46V18H35ZM28 18H35L33 30H26ZM46 9H63L61 23H56L47 16Z"/>',
+  sniper: '<path d="M1 12H26V15H1ZM26 10H46V18H26ZM30 5H40V9H30ZM47 9H63V22H57L48 16ZM40 19H46L44 29H39Z"/>'
 };
 
 // ===== Roubo de carro parado: abrir a porta (régua ou vidro) e fazer ligação direta =====
@@ -6137,7 +6160,7 @@ function updateAlarm(v, dt) {
 // ===== Interiores das lojas =====
 // Cada loja é uma sala montada longe da cidade (X = 1000). Enquanto se está lá dentro, a rua fica parada.
 const INSIDE = {
-  guns:    { w: 14, d: 11, wall: '#7d9272', floor: ['#8d8378', '#7a7167'], trim: '#ff8a3c', hi: ['Estou olhando você. Escolha com calma.', 'Chegou munição nova hoje.'] },
+  guns:    { w: 14, d: 17, wall: '#7d9272', floor: ['#8d8378', '#7a7167'], trim: '#ff8a3c', hi: ['Estou olhando você. Escolha com calma.', 'Chegou munição nova hoje.'] },
   food:    { w: 14, d: 11, wall: '#f2b79a', floor: ['#e9e2d6', '#b8434f'], trim: '#ffd21f', hi: ['Boa! Vai querer o quê?', 'Saindo quentinho!'] },
   market:  { w: 14, d: 11, wall: '#a9dcc6', floor: ['#e6e8e4', '#bfc8c2'], trim: '#35e0a0', hi: ['Boa noite. Ou bom dia, sei lá.', 'Fique à vontade.'] },
   posto:   { w: 14, d: 11, wall: '#f3dc8e', floor: ['#dfe0e4', '#a9adb8'], trim: '#ffb020', hi: ['Abasteceu? Aproveita e come alguma coisa.'] },
@@ -6241,9 +6264,9 @@ body.inside [data-btn="attack"],body.inside [data-btn="dodge"],body.inside [data
     else if (kind === 'academia') Academia.build({ mb, box, solid, block, stand, person, plant, C, X, W, D, hw, cfg, id });
     else if (kind === 'guns') {
       backCounter(); seller(-.6, D - 1.6, 'Armeiro', { top: 'colete', topColor: '#3d4a2f', beard: 'barba', hat: 'bone', hatColor: '#23282f' });
-      for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { block(s * (hw - .85), 2 + i * 2.15, 1.2, .9, 1.5, '#3b3128'); box(s * (hw - .85), .9, 2 + i * 2.15, 1.3, .06, 1.6, '#d9d3c4'); box(s * (hw - .85), .96, 2 + i * 2.15, 1.05, .012, 1.35, cfg.trim, 2); box(s * (hw - .85), .975, 2 + i * 2.15, .95, .01, 1.25, '#f1ece0'); box(s * (hw - .05), 1.5, 2 + i * 2.15, .08, 1.5, 1.5, '#26301f'); }
+      for (let i = 0; i < 7; i++) for (const s of [-1, 1]) { block(s * (hw - .85), 2 + i * 1.95, 1.2, .9, 1.5, '#3b3128'); box(s * (hw - .85), .9, 2 + i * 1.95, 1.3, .06, 1.6, '#d9d3c4'); box(s * (hw - .85), .96, 2 + i * 1.95, 1.05, .012, 1.35, cfg.trim, 2); box(s * (hw - .85), .975, 2 + i * 1.95, .95, .01, 1.25, '#f1ece0'); box(s * (hw - .05), 1.5, 2 + i * 1.95, .08, 1.5, 1.5, '#26301f'); }
       const list = [...WORDER.slice(1), 'colete'];
-      list.forEach((w, i) => { const s = i < 4 ? -1 : 1, z = 2 + (i % 4) * 2.15; stand(s * (hw - 2.1), z, { type: w === 'colete' ? 'vest' : 'weapon', w, ix: X + s * (hw - .85), iz: z, ty: 2.15 }); });
+      list.forEach((w, i) => { const s = i < 7 ? -1 : 1, z = 2 + (i % 7) * 1.95; stand(s * (hw - 2.1), z, { type: w === 'colete' ? 'vest' : 'weapon', w, ix: X + s * (hw - .85), iz: z, ty: 2.15 }); });
       for (const x of [-4.6, -3.7, 3.7, 4.6]) { box(x, 1.2, D - .12, .16, 1.5, .1, '#23262d'); box(x, 1.45, D - .14, .3, .35, .1, '#7a5230'); }
       block(-5.6, D - .9, 1.5, .9, 1.2, '#56622f'); block(5.6, D - .9, 1.5, .9, 1.2, '#56622f');
     } else if (kind === 'food' || kind === 'market' || kind === 'posto' || kind === 'hosp') {
@@ -6491,10 +6514,10 @@ ${own ? '' : `<h3>Cor</h3>${swatches('paintc', 'c', CARCOL, s.v.color)}`}
     const bob = Math.sin(Game.t * 2 + s.iz) * .05 + (on ? .18 : 0);
     G.reset(); G.t(s.ix, 1.55 + bob, s.iz); G.ry(on ? Game.t * 2 : PI / 2 + Math.sin(Game.t * .9 + s.iz) * .6);
     if (s.type === 'vest') { const c = hex('#23303c'); G.cube(0, .05, 0, .62, .68, .3, c); G.cube(-.2, .47, 0, .16, .2, .26, c); G.cube(.2, .47, 0, .16, .2, .26, c); G.cube(0, -.08, .16, .46, .16, .04, hex('#3c5468')); G.cube(0, .18, .16, .46, .1, .04, hex('#3c5468')); return; }
-    const small = s.w === 'pistola' || s.w === 'granada' || s.w === 'molotov', k = small ? 3.1 : 1.8;
+    const small = s.w === 'pistola' || s.w === 'granada' || s.w === 'molotov' || s.w === 'revolver' || s.w === 'faca', k = small ? 3.1 : 1.8;
     G.s(k, k, k);
     if (s.w === 'granada' || s.w === 'molotov') G.t(0, .78, -.07);
-    else { G.rx(-PI / 2); G.t(0, s.w === 'taco' ? 1.3 : s.w === 'pistola' ? .93 : 1.05, -.04); }
+    else { G.rx(-PI / 2); G.t(0, s.w === 'taco' || s.w === 'katana' ? 1.3 : s.w === 'pistola' || s.w === 'revolver' || s.w === 'faca' ? .93 : 1.05, -.04); }
     drawHeldWeapon(s.w, x => typeof x === 'string' ? hex(x) : x, true);
   },
   drawFood(s, on) {
@@ -10535,7 +10558,7 @@ const Main = {
     if (Heist.on) { Heist.input(dt); if (this.ads) this.ads = false; if (p.car) { p.car.throttle = 0; p.car.steer = 0; p.car.brake = true; } return; }
     if (Wheel.open) return;                       // roda de armas aberta: o jogo fica em câmera lenta e só a roda responde
     if (H.KeyE || H.KeyF || H.T_action || H.Enter) { this.interact(); if (Game.mode !== 'play' || Interior.on) return; }
-    if (!(Missions.cur && Missions.cur.def.melee)) { for (let i = 0; i < WORDER.length; i++) if (H['Digit' + (i + 1)] && !(p.car && i < 2)) Combat.select(WORDER[i]); }
+    if (!(Missions.cur && Missions.cur.def.melee)) { for (let i = 0; i < WORDER.length; i++) if (H['Digit' + (i + 1)] && !(p.car && WEAPONS[WORDER[i]].melee)) Combat.select(WORDER[i]); }
     else if (!WEAPONS[p.weapon].melee) Combat.select(Combat.has('taco') ? 'taco' : 'punho');
     if (H.KeyR) Combat.reload();
     if (p.dead) return;
