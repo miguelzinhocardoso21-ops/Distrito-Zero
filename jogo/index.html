@@ -6277,7 +6277,7 @@ body.inside [data-btn="attack"],body.inside [data-btn="dodge"],body.inside [data
       const hosp = kind === 'hosp', shop = kind === 'market' || kind === 'posto';
       backCounter();
       seller(-.2, D - 1.6, hosp ? 'Enfermeira' : shop ? 'Caixa' : 'Atendente', hosp ? { top: 'camiseta', topColor: '#f4f6f8', pants: '#f4f6f8', hat: 'nenhum', beard: 'nenhuma', hair: 'coque' } : { top: 'camiseta', topColor: cfg.trim, hat: 'bone', hatColor: '#d6451f' });
-      if (shop) Rotina.clientes(this.q).forEach((r, i) => { const a = person(-4.5 + i * 3, 3.2 + (i % 2) * 1.6, i % 2 ? PI / 2 : -PI / 2, r.look || randomLook('civ')); r.look = a.look; a.h = i * 1.9; });
+      if (shop) Rotina.clientes(this.q).forEach((r, i) => { const a = person(-4.5 + i * 3, 3.2 + (i % 2) * 1.6, i % 2 ? PI / 2 : -PI / 2, r.look || randomLook('civ')); r.look = a.look; a.h = i * 1.9; a.cliente = true; a.aseed = i * 1.7; });
       const menu = foodMenu(this.q, kind), n = menu.length;
       menu.forEach((m, i) => { const x = n === 1 ? -1.2 : -2.2 + i * 4.4 / (n - 1); stand(x, D - 3.9, { type: 'eat', m, i, ix: X + x, iz: D - 2.75, iy: 1.15, r: 1.45, ty: 2.0 }); });
       if (hosp) {
@@ -10372,7 +10372,7 @@ const Moradia = {
     stand(-2.6, 8.2, { type: 'loot', k: 'joias', name: 'Caixa de joias', verbo: 'Pegar', ix: X - 2.6, iz: 9.3, ty: 1.9 });
     // o morador
     const f = this.f; this.dorme = f === 'dorme'; this.acordado = false;
-    if (this.dorme) { const a = person(-4.4, 8.1, 0, r.look); a.lying = true; a.y = .62; this.pessoa = a; }
+    if (this.dorme) { const a = person(-4.4, 8.1, 0, r.look); a.lying = true; a.y = .62; a.dormindo = true; this.pessoa = a; }
     Interior.sellerName = 'Você'; Interior.seller = null; INSIDE.moradia.hi = [this.dorme ? `${r.nome} está dormindo. Faça silêncio.` : `A casa de ${r.nome} está vazia. Seja rápido.`];
   },
   interacao(s) {
@@ -10388,7 +10388,7 @@ const Moradia = {
   },
   acordar() {
     this.acordado = true; this.alarme = 4; const a = this.pessoa;
-    if (a) { a.lying = false; a.y = 0; a.x = Interior.X - 3.4; a.z = 6.9; a.h = PI; }
+    if (a) { a.lying = false; a.dormindo = false; a.grita = true; a.y = 0; a.x = Interior.X - 3.4; a.z = 6.9; a.h = PI; }
     UI.say(this.r.nome, 'LADRÃO! Socorro! Vou chamar a polícia!', 3.5); Sfx.play('hurt'); UI.toast('O morador acordou! Saia da casa!', 'bad');
   },
   update(dt) {
@@ -10603,6 +10603,10 @@ const Fofoca = {
     }
   },
   pose(a, p) {
+    const T0 = Game.t + (a.aseed || 0);
+    if (a.cliente) { const k = Math.max(0, Math.sin(T0 * .8 + (a.aseed || 0) * 3)); Object.assign(p, { armR: -1.25 * k, elbowR: .35 * k, headX: .1 * k, headY: Math.sin(T0 * .5) * .5, bend: .08 * k }); return; }
+    if (a.dormindo) { p.breath = 1; return; }
+    if (a.grita) { Object.assign(p, { armR: -2.5 + Math.sin(T0 * 14) * .2, armL: -2.5 - Math.sin(T0 * 12) * .2, elbowR: .4, elbowL: .4, spread: .3, headX: -.15 }); return; }
     if (!a.papo || a.dead) return;
     const T = Game.t + (a.aseed || 0), fala = Game.t < (a.falaAte || 0), k = fala ? 1 : .25;
     Object.assign(p, { armR: -.7 - Math.sin(T * 5) * .28 * k, elbowR: 1.15 + Math.sin(T * 4.3) * .2 * k, armL: -.25, elbowL: .6, headX: Math.sin(T * 3) * .07 * k, headY: Math.sin(T * 1.7) * .12 });
