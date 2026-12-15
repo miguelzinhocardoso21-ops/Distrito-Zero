@@ -1992,6 +1992,7 @@ function drawHeldWeapon(w, c, flat) {
   if (w === 'granada') { G.cube(0, -.04, .06, .2, .24, .2, c('#4d6b34')); G.cube(0, .1, .06, .09, .08, .09, c('#9aa0a8')); }
   else if (w === 'molotov') { G.cube(0, -.08, .07, .14, .3, .14, c('#3f8f66')); G.cube(0, .13, .07, .06, .14, .06, c('#cfe8d8')); G.cube(0, .24, .07, .1, .12, .1, c('#ffb020'), 1); }
   else if (w === 'lanche') { G.cube(0, -.04, .07, .22, .09, .22, c('#e0a054')); G.cube(0, .03, .07, .24, .05, .24, c('#6b3420')); G.cube(0, .09, .07, .22, .08, .22, c('#e8ac5c')); }
+  else if (w === 'sacola') { G.cube(0, -.12, .1, .3, .38, .2, c('#c9a06a')); G.cube(0, .12, .1, .22, .1, .14, c('#b88a5a')); G.cube(.06, .2, .1, .1, .14, .08, c('#4fb04c')); G.cube(-.07, .19, .1, .08, .12, .08, c('#e0224a')); }
   else if (w === 'fone') { G.cube(0, -.04, .09, .11, .26, .06, black); G.cube(0, -.04, .125, .08, .2, .01, c('#7fd8ff'), 1); }
   else if (w === 'taco') { if (!flat) G.rx(-1.25); G.cube(0, -.22, 0, .08, .4, .08, black); G.cube(0, -.72, 0, .15, .66, .15, wood); }
   else if (w === 'faca') { if (!flat) G.rx(-1.25); G.cube(0, -.1, 0, .07, .2, .07, black); G.cube(0, -.21, 0, .16, .04, .08, metal); G.cube(0, -.42, 0, .04, .38, .09, c('#d8dde6')); }
@@ -2229,7 +2230,7 @@ function drawActor(a, detail) {
   if (a.rag) { const r = a.rag; Object.assign(p, { rag: r, fall: 0, roll: 0, weapon: null, elbowR: 0, elbowL: 0, armR: r.l[0], armL: r.l[1], spread: .35, twist: 0, amt: 0, lean: 0, bend: 0, stance: 0, headX: r.head ? -.75 : 0, headY: 0, bank: 0, lunge: 0, sway: 0 }); }
   if (a.sitting) Object.assign(p, { sit: true, amt: 0, armR: -.55, armL: -.55, elbowR: .7, elbowL: .7, spread: .08, weapon: null, back: null, hip: null, headY: 0, lean: 0, bend: 0 });
   if (a.lying) Object.assign(p, { fall: 1, amt: 0, armR: .05, armL: .05, elbowR: .1, elbowL: .1, spread: .12, twist: 0, lean: 0, bend: 0, stance: 0, headX: 0, headY: Math.sin(Game.t * .7) * .1, weapon: null, back: null, hip: null });
-  extraPose(a, p); Social.pose(a, p); Socorro.pose(a, p); Cachorro.pose(a, p); Academia.pose(a, p); Cozinha.pose(a, p); Scan.pose(a, p); smoothPose(a, p); Nado.pose(a, p);
+  extraPose(a, p); Social.pose(a, p); Socorro.pose(a, p); Cachorro.pose(a, p); Academia.pose(a, p); Cozinha.pose(a, p); Scan.pose(a, p); Rotina.pose(a, p); smoothPose(a, p); Nado.pose(a, p);
   drawHumanoid(a.look, a.x, a.y, a.z, a.h, a.scale, p, a.flash > 0, detail);
 }
 
@@ -6218,7 +6219,7 @@ body.inside [data-btn="attack"],body.inside [data-btn="dodge"],body.inside [data
   reset() {
     this.on = false; this.focus = this.section = this.back = this.active = null; this.eatT = 0;
     const p = Game.player; if (p) { p.sitting = false; p.eatT = 0; }
-    Casa.reset(); Academia.reset(); Cozinha.reset();
+    Casa.reset(); Academia.reset(); Cozinha.reset(); Moradia.reset();
     document.body.classList.remove('inside');
   },
   // leva o personagem a um lugar com boa visão nas telas de roupa e cabelo
@@ -6250,7 +6251,7 @@ body.inside [data-btn="attack"],body.inside [data-btn="dodge"],body.inside [data
       mb.wall('n', X, y, D - .02, W, h, col, em); mb.wall('e', X - hw + .02, y, D / 2, D, h, col, em); mb.wall('w', X + hw - .02, y, D / 2, D, h, col, em);
     }
     const sign = Signs.list[this.q.sign] || Signs.list[id] || Signs.list[kind] || Signs.list.food;
-    if (sign && !cfg.house) { const sw = kind === 'dealer' ? 9 : 6; mb.wall('n', X, 2.65, D - .04, sw, sw * 92 / 508, [1, 1, 1], 2, sign); }
+    if (sign && !cfg.house && kind !== 'moradia') { const sw = kind === 'dealer' ? 9 : 6; mb.wall('n', X, 2.65, D - .04, sw, sw * 92 / 508, [1, 1, 1], 2, sign); }
     mb.flat(X - 1.3, .15, X + 1.3, 1.15, .015, C('#2a2038'));                   // capacho da saída
     mb.flat(X - 1.05, .35, X + 1.05, .95, .02, C('#6dff8f'), 2);
 
@@ -6260,6 +6261,7 @@ body.inside [data-btn="attack"],body.inside [data-btn="dodge"],body.inside [data
     const backCounter = () => { counter(0, D - 2.7, 6, shade(wall, .62)); this.solids.push({ x0: X - 3, x1: X + 3, z0: D - 2.7, z1: D }); box(2, 1.14, D - 2.7, .6, .35, .45, '#2a2d38'); box(2, 1.49, D - 2.62, .45, .3, .06, '#7fd8ff', 2); };
 
     if (cfg.house) Casa.build({ mb, box, solid, block, stand, C, X, W, D, hw, cfg, id });
+    else if (kind === 'moradia') Moradia.build({ mb, box, solid, block, stand, person, plant, C, X, W, D, hw, cfg, id });
     else if (kind === 'cozinha') Cozinha.build({ mb, box, solid, block, stand, person, C, X, W, D, hw, cfg, id });
     else if (kind === 'academia') Academia.build({ mb, box, solid, block, stand, person, plant, C, X, W, D, hw, cfg, id });
     else if (kind === 'guns') {
@@ -6273,6 +6275,7 @@ body.inside [data-btn="attack"],body.inside [data-btn="dodge"],body.inside [data
       const hosp = kind === 'hosp', shop = kind === 'market' || kind === 'posto';
       backCounter();
       seller(-.2, D - 1.6, hosp ? 'Enfermeira' : shop ? 'Caixa' : 'Atendente', hosp ? { top: 'camiseta', topColor: '#f4f6f8', pants: '#f4f6f8', hat: 'nenhum', beard: 'nenhuma', hair: 'coque' } : { top: 'camiseta', topColor: cfg.trim, hat: 'bone', hatColor: '#d6451f' });
+      if (shop) Rotina.clientes(this.q).forEach((r, i) => { const a = person(-4.5 + i * 3, 3.2 + (i % 2) * 1.6, i % 2 ? PI / 2 : -PI / 2, r.look || randomLook('civ')); r.look = a.look; a.h = i * 1.9; });
       const menu = foodMenu(this.q, kind), n = menu.length;
       menu.forEach((m, i) => { const x = n === 1 ? -1.2 : -2.2 + i * 4.4 / (n - 1); stand(x, D - 3.9, { type: 'eat', m, i, ix: X + x, iz: D - 2.75, iy: 1.15, r: 1.45, ty: 2.0 }); });
       if (hosp) {
@@ -6360,7 +6363,8 @@ body.inside [data-btn="attack"],body.inside [data-btn="dodge"],body.inside [data
     cam.yaw = clamp(cam.yaw - Input.mx * (document.pointerLockElement ? .0022 : .0034), -.75, .75);
     if (H.KeyE || H.KeyF || H.T_action || H.Enter) { const i = this.interaction(); if (i) i.fn(); if (!this.on || Game.mode !== 'play') return; }
     const busy = Casa.update(dt) | Academia.update(dt) | Cozinha.update(dt); Cachorro.dentro(dt);
-    if (Cozinha.fim) return this.exit();
+    Moradia.update(dt);
+    if (Cozinha.fim || Moradia.fim) { const pena = Moradia.pena; Moradia.pena = 0; this.exit(); if (pena) { Police.add(pena); UI.toast('O morador chamou a polícia!', 'bad'); } return; }
     const mv = Input.move(), fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw);
     if (mv.mag > .12 && !busy && !(this.eatT > .5)) {
       let dx = fx * mv.y - fz * mv.x, dz = fz * mv.y + fx * mv.x; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
@@ -6434,6 +6438,7 @@ body.inside [data-btn="attack"],body.inside [data-btn="dodge"],body.inside [data
     if (s) {
       if (s.type === 'passe' || s.type === 'gym') return Academia.interacao(s);
       if (s.type === 'ing') return Cozinha.interacao(s);
+      if (s.type === 'loot') return Moradia.interacao(s);
       if (s.type === 'home') return Casa.interaction(s);
       if (s.type === 'wear') return { label: `Ver: ${s.name}`, btn: 'VER', fn: () => { this.active = s; this.section = s.sec; this.pose(); UI.openShop(this.id); } };
       if (s.type === 'cut') return { label: 'Sentar para cortar o cabelo', btn: 'SENTAR', fn: () => { this.active = s; this.pose(); UI.openShop(this.id); } };
@@ -6441,7 +6446,7 @@ body.inside [data-btn="attack"],body.inside [data-btn="dodge"],body.inside [data
       const o = this.offer(s);
       return o.owned ? { label: `${o.name}: ${o.owned}`, btn: 'OK', fn: () => this.buy(s) } : { label: `${o.verb}: ${o.short || o.name} · ${fmt(o.cost)}`, btn: 'COMPRAR', fn: () => this.buy(s) };
     }
-    if (p.z < 2.3 && Math.abs(p.x - this.X) < 2) return { label: this.cfg.house ? 'Sair de casa' : 'Sair da loja', btn: 'SAIR', fn: () => this.exit() };
+    if (p.z < 2.3 && Math.abs(p.x - this.X) < 2) return { label: this.cfg.house || this.kind === 'moradia' ? 'Sair de casa' : 'Sair da loja', btn: 'SAIR', fn: () => this.exit() };
     return null;
   },
   showCar(s, keep) {
@@ -9665,6 +9670,14 @@ const Rotina = {
     for (const q of Walks.all) { if (this.comp(this.off[q[0]] + q[1]) !== c) continue; const d = (q[2] - x) ** 2 + (q[3] - z) ** 2; if (d < bd) { bd = d; best = q; } }
     return best;
   },
+  mercados() { return this._mk || (this._mk = Object.entries(World.places).filter(([k, q]) => k === 'market' || q.kind === 'market').map(e => e[1])); },
+  noMercado(q, gc) {
+    const c = this._nm || (this._nm = {}), k = q.x + ',' + q.z + ',' + gc;
+    if (!(k in c)) { const n = this.noPerto(q.x, q.z, gc); c[k] = n && Math.hypot(n[2] - q.x, n[3] - q.z) < 40 ? n : null; }
+    return c[k];
+  },
+  // moradores que estão dentro desse mercado agora (para aparecerem como clientes)
+  clientes(q) { this.pronto(); return this.lista.filter(r => r.mk === q && this.fase(r)[0] === 'm_dentro').slice(0, 4); },
   pronto() {
     if (this.lista) return;
     this.grupos();
@@ -9675,8 +9688,9 @@ const Rotina = {
       let w = h;
       for (let t = 0; t < 60; t++) { const c = all[Math.floor(rng() * all.length)]; const d = Math.hypot(c[2] - h[2], c[3] - h[3]); if (d > 70 && d < 360 && this.comp(this.off[c[0]] + c[1]) === gc) { w = c; break; } }
       const noturno = rng() < .18;
+      const fem = rng() < .5, nomes = fem ? NOMES_F : NOMES_M;
       const r = {
-        id: i, gc, hx: h[2], hz: h[3], tx: w[2], tz: w[3], noturno, look: null, ator: null,
+        id: i, gc, fem, nome: nomes[Math.floor(rng() * nomes.length)] + ' ' + ['Silva', 'Souza', 'Costa', 'Lima', 'Alves', 'Rocha', 'Pires', 'Melo', 'Ramos', 'Dias'][Math.floor(rng() * 10)], hx: h[2], hz: h[3], tx: w[2], tz: w[3], noturno, look: null, ator: null,
         acordar: noturno ? rr(13, 16.5) : rr(5.2, 8.8),       // hora em que levanta
         arrumar: rr(.4, 1),                                   // tempo até sair de casa
         trabalho: rr(5.5, 8.2),                               // horas trabalhando
@@ -9685,6 +9699,12 @@ const Rotina = {
       const d = Math.hypot(r.tx - r.hx, r.tz - r.hz);
       r.cam = clamp(d / 300, .25, .65);                       // horas na ida e na volta
       r.vel = clamp(d / (r.cam * 95), 1.9, 4.4);              // mais ou menos a velocidade que cumpre o horário
+      // ida ao mercado depois do trabalho: sai de casa, compra comida e volta com a sacola
+      let mk = null, md = 1e9; for (const q of this.mercados()) { const e = Math.hypot(q.x - h[2], q.z - h[3]); if (e < md) { md = e; mk = q; } }
+      if (mk && md < 420 && rng() < .8) {
+        const n = this.noMercado(mk, gc);
+        if (n) { r.mk = mk; r.mx = n[2]; r.mz = n[3]; r.mcam = clamp(md / 260, .15, .6); r.mvel = clamp(md / (r.mcam * 95), 1.9, 4.6); r.mini = rr(.2, .9); r.mdentro = rr(.2, .45); }
+      }
       L.push(r);
     }
     this.lista = L;
@@ -9697,15 +9717,25 @@ const Rotina = {
     if (u < (a += r.cam)) return ['ida', 1 - (a - u) / r.cam];
     if (u < (a += r.trabalho)) return ['trabalho', 0];
     if (u < (a += r.cam)) return ['volta', 1 - (a - u) / r.cam];
-    if (u < 24 - r.sono) return ['livre', 0];
+    const fim = 24 - r.sono;
+    if (u < fim) {
+      if (r.mx !== undefined) {
+        const b0 = a + r.mini, b1 = b0 + r.mcam, b2 = b1 + r.mdentro, b3 = b2 + r.mcam;
+        if (b3 < fim - .3 && u >= b0 && u < b3) return u < b1 ? ['m_ida', 1 - (b1 - u) / r.mcam] : u < b2 ? ['m_dentro', 0] : ['m_volta', (u - b2) / r.mcam];
+      }
+      return ['livre', 0];
+    }
     return ['dorme', 0];
   },
-  dentro(f) { return f === 'casa' || f === 'dorme'; },
+  dentro(f) { return f === 'casa' || f === 'dorme' || f === 'm_dentro'; },
   // onde o morador deveria estar agora
   lugar(r) {
     const [f, k] = this.fase(r);
     if (f === 'ida') return { f, x: lerp(r.hx, r.tx, k), z: lerp(r.hz, r.tz, k) };
     if (f === 'volta') return { f, x: lerp(r.tx, r.hx, k), z: lerp(r.tz, r.hz, k) };
+    if (f === 'm_ida') return { f, x: lerp(r.hx, r.mx, k), z: lerp(r.hz, r.mz, k) };
+    if (f === 'm_volta') return { f, x: lerp(r.mx, r.hx, k), z: lerp(r.mz, r.hz, k) };
+    if (f === 'm_dentro') return { f, x: r.mx, z: r.mz };
     if (f === 'trabalho') return { f, x: r.tx, z: r.tz };
     return { f, x: r.hx, z: r.hz };
   },
@@ -9730,6 +9760,7 @@ const Rotina = {
       if (dist(w[2], w[3], p.x, p.z) < minD) continue;
       const a = spawnPed(w[2], w[3], false);
       if (r.look) a.look = r.look; else r.look = a.look;
+      NPC.mind(a).name = r.nome;
       a.res = r; r.ator = a; a.ai.speed = rand(1.4, 2); a.ai.path = w[0]; a.ai.wp = w[1]; feitos++;
     }
     return feitos;
@@ -9770,25 +9801,33 @@ const Rotina = {
   andar(a, dt) {
     const r = a.res, ai = a.ai, [f] = this.fase(r);
     if (this.dentro(f)) {                       // hora de entrar em casa
-      const d = dist(a.x, a.z, r.hx, r.hz);
-      if (d < 2.2) { a.remove = true; return true; }
-      this.rumo(a, r.hx, r.hz, 2.6 * Clima.pressa(a), dt); return true;
+      const mer = f === 'm_dentro', tx = mer ? r.mx : r.hx, tz = mer ? r.mz : r.hz, pt = !mer && Bairro.porta(r);
+      if (pt && dist(a.x, a.z, tx, tz) < 9) {            // chegou na rua de casa: vai até a porta e entra
+        if (dist(a.x, a.z, pt.ox, pt.oz) < 1.3) { a.remove = true; return true; }
+        chaseTo(a, pt.ox, pt.oz, 2.6 * Clima.pressa(a), dt); return true;
+      }
+      if (dist(a.x, a.z, tx, tz) < 2.2) { a.remove = true; return true; }
+      this.rumo(a, tx, tz, 2.6 * Clima.pressa(a), dt); return true;
     }
-    if (f === 'ida' || f === 'volta') {
-      const tx = f === 'ida' ? r.tx : r.hx, tz = f === 'ida' ? r.tz : r.hz;
-      if (dist(a.x, a.z, tx, tz) > 7) { this.rumo(a, tx, tz, r.vel * Clima.pressa(a), dt); return true; }
+    if (f === 'ida' || f === 'volta' || f === 'm_ida' || f === 'm_volta') {
+      const m = f[0] === 'm', tx = f === 'ida' ? r.tx : f === 'm_ida' ? r.mx : r.hx, tz = f === 'ida' ? r.tz : f === 'm_ida' ? r.mz : r.hz;
+      if (dist(a.x, a.z, tx, tz) > 7) { this.rumo(a, tx, tz, (m ? r.mvel : r.vel) * Clima.pressa(a), dt); return true; }
       return false;
     }
     const ax = f === 'trabalho' ? r.tx : r.hx, az = f === 'trabalho' ? r.tz : r.hz;      // parado por perto: não se afasta do trabalho/casa
     if (dist(a.x, a.z, ax, az) > 26) { this.rumo(a, ax, az, 2.3 * Clima.pressa(a), dt); return true; }
     return false;
   },
+  // volta do mercado com a sacola na mão
+  pose(a, p) { if (!a.res || a.dead || a.car || a.res.mx === undefined || p.weapon === 'fone' || p.weapon === 'lanche') return; if (this.fase(a.res)[0] === 'm_volta' && !(a.mind && a.mind.state)) { p.weapon = 'sacola'; p.armR = -.4; p.elbowR = .55; } },
   fala(a) {
     if (!a.res || Math.random() < .4) return null;
     const [f] = this.fase(a.res);
     if (f === 'ida') return ['Tô atrasado pro serviço!', 'Preciso chegar no trabalho.', 'Mais um dia de trabalho...'];
     if (f === 'trabalho') return ['Tô de pausa, mas já volto pro serviço.', 'O expediente hoje não acaba...'];
     if (f === 'volta') return ['Hoje foi puxado. Quero chegar em casa.', 'Só quero um banho e a cama.'];
+    if (f === 'm_ida') return ['A geladeira tá vazia, vou ao mercado.', 'Preciso comprar comida pra casa.', 'Vou aproveitar e fazer as compras.'];
+    if (f === 'm_volta') return ['Comprei tudo, agora é cozinhar.', 'Compras feitas. Já vou pra casa.', 'Essa sacola tá pesada!'];
     if (f === 'livre') return S.time > 21 || S.time < 4 ? ['Já já vou dormir.', 'Amanhã cedo tem trabalho.'] : ['Folga merecida.', 'Dei uma saída depois do serviço.'];
     return null;
   }
@@ -10234,6 +10273,261 @@ const Cozinha = {
     g.restore();
   }
 };
+// ===== Casas dos moradores =====
+// Cada morador tem uma porta na fachada da sua casa. Dá pra entrar: quando o morador está dormindo ou fora, é invasão (e dá pra levar coisas).
+INSIDE.moradia = { w: 12, d: 10, wall: '#e9d9c0', floor: ['#b98a5a', '#a9794c'], trim: '#ffb070', hi: ['Silêncio. Cada passo conta.'] };
+const PALETAS_CASA = [['#e9d9c0', '#b98a5a', '#a9794c'], ['#cfe3d4', '#d8cdb6', '#c4b89c'], ['#e8c8c8', '#9c8466', '#8b7358'], ['#cdd8ea', '#c9c2b4', '#b4ad9e'], ['#efe2a8', '#a37b52', '#936c46'], ['#d9cfe6', '#bfae92', '#ae9d82']];
+const PORTAS = ['#8a4b2a', '#3d6b8f', '#2f7a58', '#a23a3a', '#6b4a8a', '#c9892f', '#4a4f5c'];
+
+const Bairro = {
+  vis: [], t: 0,
+  // porta na fachada do prédio mais perto da calçada de casa (null se não houver casa por ali)
+  porta(r) {
+    if (r.porta !== undefined) return r.porta;
+    let best = null, bd = 14 * 14;
+    const cx = Math.floor(r.hx / 20), cz = Math.floor(r.hz / 20);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const a = World.hash.get((cx + i) * 1000 + cz + j); if (!a) continue;
+      for (const s of a) {
+        const w = s.x1 - s.x0, d = s.z1 - s.z0; if (s.h < 4 || w < 4.5 || d < 4.5 || w > 70 || d > 70) continue;
+        const px = clamp(r.hx, s.x0, s.x1), pz = clamp(r.hz, s.z0, s.z1), dd = (px - r.hx) ** 2 + (pz - r.hz) ** 2;
+        if (dd < bd) { bd = dd; best = s; }
+      }
+    }
+    if (!best) return r.porta = null;
+    const s = best, dx = r.hx - clamp(r.hx, s.x0, s.x1), dz = r.hz - clamp(r.hz, s.z0, s.z1);
+    let nx = 0, nz = 0, x, z;
+    if (Math.abs(dx) >= Math.abs(dz)) { nx = dx >= 0 ? 1 : -1; x = nx > 0 ? s.x1 : s.x0; z = clamp(r.hz, s.z0 + 1.3, s.z1 - 1.3); }
+    else { nz = dz >= 0 ? 1 : -1; z = nz > 0 ? s.z1 : s.z0; x = clamp(r.hx, s.x0 + 1.3, s.x1 - 1.3); }
+    for (const q of Object.values(World.places)) if (q.x !== undefined && Math.hypot(q.x - x, q.z - z) < 11) return r.porta = null;     // não é casa: é uma loja
+    return r.porta = { x, z, nx, nz, ox: x + nx * 1.1, oz: z + nz * 1.1, cor: PORTAS[r.id % PORTAS.length] };
+  },
+  update(dt) {
+    this.t -= dt; if (this.t > 0 || !Rotina.lista) return; this.t = .7;
+    const p = Game.player; this.vis = [];
+    for (const r of Rotina.lista) if (Math.abs(r.hx - p.x) < 80 && Math.abs(r.hz - p.z) < 80 && this.porta(r)) this.vis.push(r);
+  },
+  draw() {
+    for (const r of this.vis) {
+      const d = r.porta, X = d.nz !== 0, y = groundY(d.x, d.z), noite = Env.night > .3;
+      G.reset(); G.t(d.x, y, d.z);
+      G.cube(d.nx * .05, 1.12, d.nz * .05, X ? 1.4 : .12, 2.3, X ? .12 : 1.4, hex('#ece6da'));
+      G.cube(d.nx * .12, 1.05, d.nz * .12, X ? 1.05 : .1, 2.1, X ? .1 : 1.05, hex(d.cor));
+      G.cube(d.nx * .2, 1.0, d.nz * .2 + (X ? .36 : 0) * 0, X ? .1 : .06, .1, X ? .06 : .1, hex('#ffd24a'), .6);
+      G.cube(d.nx * .8, .02, d.nz * .8, X ? 1.1 : .8, .04, X ? .8 : 1.1, hex('#4a3a2a'));
+      G.cube(d.nx * .25, 2.55, d.nz * .25, .22, .2, .22, hex('#ffd9a0'), noite ? 1.6 : .25);
+    }
+  },
+  // botão de interação perto da porta
+  interacao() {
+    const p = Game.player; let best = null, bd = 2.3;
+    for (const r of this.vis) { const d = r.porta, e = Math.hypot(p.x - d.ox, p.z - d.oz); if (e < bd) { bd = e; best = r; } }
+    if (!best) return null;
+    const r = best, f = Rotina.fase(r)[0];
+    if (f === 'casa') return { label: `Bater na porta: ${r.nome}`, btn: 'BATER', fn: () => { Sfx.play('ui'); UI.say(r.nome, pick(['Agora não, tô me arrumando!', 'Já vou! Volta mais tarde.', 'Quem é? Tô de saída!'])); } };
+    const dorme = f === 'dorme';
+    return { label: dorme ? `Entrar escondido: casa de ${r.nome}` : `Arrombar a porta: casa de ${r.nome}`, btn: dorme ? 'ENTRAR' : 'ARROMBAR', fn: () => this.entrar(r) };
+  },
+  entrar(r) {
+    const d = r.porta, pal = PALETAS_CASA[r.id % PALETAS_CASA.length];
+    Object.assign(INSIDE.moradia, { wall: pal[0], floor: [pal[1], pal[2]] });
+    r.look = r.look || randomLook('civ');
+    Moradia.r = r; Moradia.f = Rotina.fase(r)[0];
+    const id = 'res' + r.id;
+    World.places[id] = { x: d.x, z: d.z, name: 'Casa de ' + r.nome, kind: 'moradia', out: [d.nx, d.nz], side: 1 };
+    Interior.enter(id); delete World.places[id];
+    Vida.crime();
+  }
+};
+
+const Moradia = {
+  r: null, f: '', feito: {}, dorme: false, acordado: false, alarme: 0, fim: false, pena: 0, pessoa: null,
+  build(t) {
+    const { box, solid, block, stand, person, plant, C, D, hw, mb, X } = t, r = this.r;
+    this.feito = {}; this.alarme = 0; this.fim = false; this.pessoa = null;
+    const reta = (x, z, sx, sz, col) => mb.flat(X + x - sx / 2, z - sz / 2, X + x + sx / 2, z + sz / 2, .013, C(col));
+    const cor = ['#7a4a8a', '#3d6b8f', '#a23a3a', '#2f7a58', '#c9892f'][r.id % 5], cor2 = ['#e0c9a6', '#9fc4d8', '#d8b4a0', '#cfd8b6'][r.id % 4];
+    reta(-2.5, 5, 4.6, 3.4, cor2);                                                                                   // tapete da sala
+    // sala: TV, sofá, mesinha
+    block(-2.5, D - .7, 3.2, .5, .8, '#5a4030'); box(-2.5, .95, D - .9, 1.8, 1, .1, '#101216'); box(-2.5, 1.02, D - .95, 1.6, .84, .03, '#4a8fd0', 1.3);
+    block(-2.5, 4.3, 2.8, .45, 1.0, cor); box(-2.5, .45, 3.8, 2.8, .55, .25, shade(C(cor), .8)); box(-3.95, .45, 4.3, .22, .35, 1.0, shade(C(cor), .8)); box(-1.05, .45, 4.3, .22, .35, 1.0, shade(C(cor), .8));
+    block(-2.5, 6.4, 1.3, .38, .7, '#6b4a30');
+    // cozinha: balcão, geladeira, fogão e mesa
+    block(hw - .7, 3.2, .9, .95, 3.4, '#d9d3c4'); box(hw - .7, .95, 3.2, 1.0, .06, 3.5, '#8a8f98'); box(hw - .7, 1.0, 2.6, .5, .03, .5, '#14161a'); box(hw - .7, 1.0, 3.7, .5, .03, .5, '#14161a');
+    block(hw - .7, 6.2, 1.0, 2.0, 1.1, '#e4e9ee'); box(hw - 1.22, 1.35, 6.2, .04, .5, .1, '#8d94a4'); box(hw - 1.22, .6, 6.2, .04, .4, .1, '#8d94a4');
+    block(3.2, 7.8, 1.7, .78, 1.1, '#b88a5a'); for (const [x, z] of [[2.2, 7.8], [4.2, 7.8]]) block(x, z, .55, .45, .55, '#8a6446'); box(3.2, .8, 7.8, .5, .05, .5, '#fff');
+    // quarto: cama, guarda-roupa, criado-mudo, janela
+    block(-4.4, 8.1, 2.1, .5, 3.0, '#6b4a30'); box(-4.4, .5, 8.1, 1.95, .2, 2.85, '#eef0f4'); box(-4.4, .7, 9.2, 1.3, .14, .6, '#ffffff'); box(-4.4, .7, 7.6, 1.95, .1, 1.7, cor);
+    block(-hw + .6, 4.6, .9, 2.2, 1.7, '#8a6446'); box(-hw + 1.07, 1.1, 4.6, .03, 1.7, .05, '#5a4030');
+    block(-2.6, 9.3, .6, .55, .6, '#6b4a30'); box(-2.6, .55, 9.3, .1, .3, .1, '#ffd24a'); box(-2.6, .85, 9.3, .35, .25, .35, '#fff0c0', 1);
+    for (const z of [3, 7]) { box(hw - .04, 1.5, z, .06, 1.2, 1.5, '#bfe3f0', .7); box(hw - .08, 1.5, z, .04, 1.4, .1, '#ffffff'); box(-hw + .04, 1.5, z, .06, 1.2, 1.5, '#bfe3f0', .7); }
+    box(.5, 1.9, D - .06, 1.0, .7, .04, '#e8d5a8'); box(.5, 2.0, D - .09, .8, .5, .03, ['#d6451f', '#3d6b8f', '#4fb04c'][r.id % 3]);      // quadro
+    plant(hw - .7, 8.8); plant(-hw + .6, 1.2);
+    // cômoda com gaveta
+    block(2.6, D - .7, 2.2, .9, .7, '#8a6446'); box(2.6, .9, D - .7, 2.3, .05, .8, '#6b4a30'); for (const dx of [-.55, .55]) box(2.6 + dx, .55, D - 1.07, .8, .22, .03, '#5a4030');
+    stand(2.6, D - 2.0, { type: 'loot', k: 'gaveta', name: 'Gaveta da cômoda', verbo: 'Revirar', ix: X + 2.6, iz: D - .7, ty: 1.9 });
+    stand(-2.5, D - 2.1, { type: 'loot', k: 'tv', name: 'TV da sala', verbo: 'Levar', ix: X - 2.5, iz: D - .9, ty: 2.1 });
+    stand(-2.6, 8.2, { type: 'loot', k: 'joias', name: 'Caixa de joias', verbo: 'Pegar', ix: X - 2.6, iz: 9.3, ty: 1.9 });
+    // o morador
+    const f = this.f; this.dorme = f === 'dorme'; this.acordado = false;
+    if (this.dorme) { const a = person(-4.4, 8.1, 0, r.look); a.lying = true; a.y = .62; this.pessoa = a; }
+    Interior.sellerName = 'Você'; Interior.seller = null; INSIDE.moradia.hi = [this.dorme ? `${r.nome} está dormindo. Faça silêncio.` : `A casa de ${r.nome} está vazia. Seja rápido.`];
+  },
+  interacao(s) {
+    const r = this.r, jaHoje = S.saque && S.saque[r.id + s.k] === S.day;
+    if (jaHoje || this.feito[s.k]) return { label: `${s.name}: já revirado`, btn: 'OK', fn: () => { Sfx.play('deny'); UI.toast('Já levou tudo daqui', 'bad'); } };
+    return { label: `${s.verbo}: ${s.name}`, btn: 'PEGAR', fn: () => this.pegar(s) };
+  },
+  pegar(s) {
+    const R = { gaveta: [40, 200, .25], joias: [150, 600, .3], tv: [200, 500, .55] }[s.k], v = Math.round(rand(R[0], R[1]) / 5) * 5, r = this.r;
+    this.feito[s.k] = 1; (S.saque = S.saque || {})[r.id + s.k] = S.day;
+    Money.add(v); Sfx.play('cash'); UI.toast(`Você levou ${fmt(v)}`, 'good'); Main.save();
+    if (this.dorme && !this.acordado && Math.random() < R[2]) this.acordar();
+  },
+  acordar() {
+    this.acordado = true; this.alarme = 4; const a = this.pessoa;
+    if (a) { a.lying = false; a.y = 0; a.x = Interior.X - 3.4; a.z = 6.9; a.h = PI; }
+    UI.say(this.r.nome, 'LADRÃO! Socorro! Vou chamar a polícia!', 3.5); Sfx.play('hurt'); UI.toast('O morador acordou! Saia da casa!', 'bad');
+  },
+  update(dt) {
+    if (!this.r) return;
+    if (this.acordado && this.alarme > 0) { this.alarme -= dt; if (this.alarme <= 0) { this.fim = true; this.pena = 22; } }
+    if (this.pessoa && this.acordado) { const p = Game.player; this.pessoa.h = Math.atan2(p.x - this.pessoa.x, p.z - this.pessoa.z); }
+  },
+  reset() { this.fim = false; this.r = null; this.pessoa = null; this.acordado = false; this.alarme = 0; }
+};
+// ===== Bandidos da cidade =====
+// Você não é o único criminoso: de tempos em tempos acontece um assalto, um assassinato ou um tiroteio entre gangues perto de você.
+// A polícia corre atrás de quem fugir. Dá pra salvar a vítima (e ganhar uma recompensa) ou ficar de fora.
+const Bandidos = {
+  ev: [], t: 22,
+  update(dt) {
+    if (Game.mode !== 'play' || Interior.on) return;
+    for (const e of this.ev) { try { this.tick(e, dt); } catch (err) { e.fim = true; } if (e.fim) this.soltar(e); }
+    this.ev = this.ev.filter(e => !e.fim);
+    this.t -= dt; if (this.t > 0) return;
+    this.t = rand(38, 75) * (S.time > 22 || S.time < 5 ? .6 : 1);
+    if (this.ev.length < 2 && !Police.stars && !Missions.cur && !Game.player.dead) this.criar();
+  },
+  gang(x, z, w) {
+    const a = spawnActor(x, z, 'gang', randomLook('gang'), { hp: 60, weapon: w });
+    a.ai = Object.assign({ type: 'script', panic: 0 }, spawnPedPath(a)); a.h = rand(0, TAU); return a;
+  },
+  criar() {
+    const q = Walks.random(40, 72); if (!q) return;
+    const r = Math.random(), x = q.x, z = q.z, arma = pick(['pistola', 'pistola', 'revolver', 'faca']);
+    if (r < .27) {                                   // tiroteio entre duas gangues
+      const a = this.gang(x, z, pick(['pistola', 'smg', 'revolver'])), b = this.gang(x + rand(-1, 1) * 3, z + 11, pick(['pistola', 'smg']));
+      b.h = PI; a.h = 0; this.ev.push({ tipo: 'tiroteio', a, b, fase: 'troca', t: 0, tiro: 0, dur: rand(5, 8), cop: null, copT: rand(3, 6) });
+      return;
+    }
+    const v = spawnPed(x, z, false); v.ai = Object.assign({ type: 'script', panic: 0 }, spawnPedPath(v));
+    const b = this.gang(x + 9, z + rand(-5, 5), r < .65 ? arma : pick(['pistola', 'revolver']));
+    const tipo = r < .65 ? 'assalto' : 'assassinato';
+    this.ev.push({ tipo, b, v, fase: 'espera', t: 0, kill: tipo === 'assassinato' ? 1 : (arma === 'faca' ? .25 : .3), cop: null, copT: rand(4, 8) });
+  },
+  tiro(b, alvo) {
+    const w = WEAPONS[b.weapon], yaw = Math.atan2(alvo.x - b.x, alvo.z - b.z);
+    b.h = yaw; b.aim = .5;
+    if (w.melee) { b.atk = b.atkDur = .42; b.atkHit = true; b.atkKind = 'taco'; Sfx.play('swing', nearVol(b.x, b.z, 30)); return; }
+    b.recoil = w.kick || 1; muzzleFx(b, yaw, b.x + Math.sin(yaw) * 1.1, b.z + Math.cos(yaw) * 1.1, w);
+    Sfx.play(b.weapon, nearVol(b.x, b.z, 90));
+    const q = Police.quiet; Police.quiet = true; makeNoise(b.x, b.z, 45); Police.quiet = q;      // o barulho assusta a rua, mas ninguém culpa você por tiros de bandido
+  },
+  dano(b, v, mortal) {
+    const dx = Math.sin(b.h), dz = Math.cos(b.h);
+    if (mortal) damageActor(v, 999, b, { type: WEAPONS[b.weapon].melee ? 'melee' : 'bullet', dx, dz, bk: .8, knock: 1 });
+  },
+  // o jogador entrou na história
+  provocou(e, b) {
+    const p = Game.player;
+    if (b.hp < b.maxHp - .5 || b.apanhouP > Game.t - 4) return true;
+    return !p.car && p.aim > 0 && !WEAPONS[p.weapon].melee && dist(b.x, b.z, p.x, p.z) < 15 && World.los(b.x, b.z, p.x, p.z);
+  },
+  revoltar(b, fala) {
+    b.ai = { type: 'fighter', alert: true, sight: 22, acc: .42, speed: 4.2 }; b.hostile = true;
+    if (WEAPONS[b.weapon].melee) b.weapon = 'pistola';
+    NPC.say(b, fala || 'Tá olhando o quê?! Some daqui!', { force: true, pri: 3 });
+  },
+  soltar(e) {
+    for (const k of ['v']) { const a = e[k]; if (a && !a.dead && !a.remove && a.ai.type === 'script') { NPC.set(a, '', 0); a.ai = Object.assign({ type: 'ped', dir: 1, panic: 8, speed: rand(1.4, 2) }, spawnPedPath(a)); } }
+    const c = e.cop; if (c && !c.dead && !c.remove && c.ai.type === 'script') c.ai = Object.assign({ type: 'ped', dir: 1, panic: 0, speed: 1.6 }, spawnPedPath(c));
+    for (const k of ['a', 'b']) { const a = e[k]; if (a && !a.dead && a.ai.type === 'script') a.remove = true; }
+  },
+  // a polícia corre atrás de quem fugiu
+  policia(e, alvo, dt) {
+    if (!e.cop && (e.copT -= dt) <= 0) {
+      const q = Walks.random(32, 56);
+      if (q) { const c = spawnPed(q.x, q.z, true); c.ai = Object.assign({ type: 'script', panic: 0 }, spawnPedPath(c)); e.cop = c; e.copFim = 14; NPC.say(c, 'Parado aí! Polícia!', { force: true, pri: 3 }); }
+      else e.copT = 3;
+    }
+    const c = e.cop; if (!c || c.dead) return;
+    if (Police.stars > 0) { e.copFim = 0; }
+    e.copFim -= dt;
+    if (e.preso) { c.h = Math.atan2(alvo.x - c.x, alvo.z - c.z); return; }
+    if (e.copFim <= 0) { e.cop = null; if (!c.dead) c.ai = Object.assign({ type: 'ped', dir: 1, panic: 0, speed: 1.6 }, spawnPedPath(c)); return; }
+    chaseTo(c, alvo.x, alvo.z, 4.9, dt);
+    if (dist(c.x, c.z, alvo.x, alvo.z) < 2.2 && !alvo.dead) {
+      e.preso = true; e.pt = 0; NPC.set(alvo, 'handsup', 99); NPC.say(c, 'Você tá preso! Mãos pra cima!', { force: true, pri: 3 });
+    }
+  },
+  tick(e, dt) {
+    const p = Game.player, B = e.b || e.a, longe = dist(B.x, B.z, p.x, p.z) > 110;
+    e.t += dt;
+    if (longe && e.fase !== 'luta') { e.fim = true; return; }
+    // ---------- tiroteio ----------
+    if (e.tipo === 'tiroteio') {
+      const { a, b } = e;
+      if (a.dead || b.dead) { if (e.fase === 'troca') e.fase = 'fuga', e.t = 0, e.alvoFuga = Walks.random(70, 100); }
+      if (e.fase === 'troca') {
+        face(a, b.x, b.z, dt, 8); face(b, a.x, a.z, dt, 8); a.aim = b.aim = .5;
+        if (this.provocou(e, a) || this.provocou(e, b) || dist(a.x, a.z, p.x, p.z) < 7) { this.revoltar(a); this.revoltar(b, 'Sobrou pra você também!'); e.fase = 'luta'; return; }
+        e.tiro -= dt;
+        if (e.tiro <= 0) { e.tiro = rand(.35, .8); const de = Math.random() < .5 ? a : b, pra = de === a ? b : a; this.tiro(de, pra); if (Math.random() < .12) { /* errou de longe */ } }
+        if (e.t > e.dur) { const perde = Math.random() < .5 ? a : b, ganha = perde === a ? b : a; this.tiro(ganha, perde); this.dano(ganha, perde, true); e.fase = 'fuga'; e.t = 0; e.b = ganha; e.alvoFuga = Walks.random(70, 100); }
+        return;
+      }
+    }
+    if (e.fase === 'luta') {                               // o bandido virou contra você
+      if (B.dead || B.remove) {
+        if (B.dead && B.apanhouP && !e.pago) { e.pago = true; if (e.v && !e.v.dead) { Money.add(150); UI.toast('Você impediu um crime! +$150', 'good'); } }
+        e.fim = true;
+      }
+      return;
+    }
+    if (B.dead || B.remove) { if (B.dead && B.apanhouP && !e.pago) { e.pago = true; if (e.v && !e.v.dead) { Money.add(150); UI.toast('Você impediu um crime! +$150', 'good'); } else UI.toast('Bandido derrubado. +$60', 'good'), Money.add(60); } e.fim = true; return; }
+    if (e.fase !== 'fuga' && this.provocou(e, B)) { if (e.v && !e.v.dead) { NPC.set(e.v, '', 0); } this.revoltar(B); e.fase = 'luta'; return; }
+    const v = e.v;
+    // ---------- assalto / assassinato ----------
+    if (e.fase === 'espera') {
+      B.aim = .4;
+      if (e.tipo === 'assassinato') chaseTo(B, v.x - 3, v.z - 3, 3.4, dt); else chaseTo(B, v.x, v.z, 3.8, dt);
+      if (e.tipo === 'assalto' && dist(B.x, B.z, v.x, v.z) < 7 && !e.avisou) { e.avisou = true; NPC.set(v, 'handsup', 99); NPC.say(B, pick(['Passa a carteira! Agora!', 'Mexeu, morreu! Passa tudo!']), { force: true, pri: 3 }); }
+      if (dist(B.x, B.z, v.x, v.z) < (e.tipo === 'assalto' ? 2.7 : 5.5)) { e.fase = 'ato'; e.t = 0; e.ato = 0; }
+      if (e.t > 40) e.fim = true;
+      return;
+    }
+    if (e.fase === 'ato') {
+      face(B, v.x, v.z, dt, 8); B.aim = .5;
+      if (e.tipo === 'assalto') { face(v, B.x, B.z, dt, 8); NPC.set(v, 'handsup', 99); }
+      const espera = e.tipo === 'assalto' ? 2.2 : .8;
+      if (e.t > espera && !e.ato) {
+        e.ato = 1;
+        if (Math.random() < e.kill) { this.tiro(B, v); this.dano(B, v, true); if (e.tipo === 'assalto') NPC.say(B, 'Eu avisei!', { force: true, pri: 3 }); }
+        else { NPC.say(B, 'Valeu, otário.', { force: true, pri: 3 }); NPC.set(v, 'cower', 5); }
+        e.fase = 'fuga'; e.t = 0; e.alvoFuga = Walks.random(70, 100);
+      }
+      return;
+    }
+    if (e.fase === 'fuga') {
+      B.aim = 0; const al = e.alvoFuga || { x: B.x + 80, z: B.z };
+      if (!e.preso) Rotina.rumo(B, al.x, al.z, 5.6, dt);
+      this.policia(e, B, dt);
+      if (e.preso) { e.pt += dt; if (e.pt > 2.6) { B.remove = true; if (dist(B.x, B.z, p.x, p.z) < 70) UI.toast('A polícia prendeu o criminoso', 'good'); e.fim = true; } }
+      else if (e.t > 22 || dist(B.x, B.z, al.x, al.z) < 4) { B.remove = true; e.fim = true; }
+    }
+  }
+};
 // ===== Dia e noite =====
 const Env = { night: 0, sunDir: new Float32Array(3), skySun: new Float32Array(3), sun: [1, 1, 1], amb: [1, 1, 1], ground: [.4, .3, .3], fog: [.9, .7, .8], zenith: [.4, .6, .9], glow: [1, .6, .5], far: 420 };
 const mix3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -10471,6 +10765,7 @@ const Main = {
       const forSale = prop && s.id !== 'home' && !S.houses.includes(s.id);
       return { label: forSale ? `Ver imóvel: ${q.name}` : `Entrar: ${q.name}`, btn: 'ENTRAR', fn: () => forSale ? UI.property(s.id) : Interior.has(s.id) ? Interior.enter(s.id) : UI.openShop(s.id) };
     }
+    const cs = Bairro.interacao(); if (cs) return cs;
     const r = NPC.robTarget();
     if (r) return { label: `Assaltar ${NPC.mind(r).talks ? NPC.mind(r).name : 'esta pessoa'}`, btn: 'ASSALTAR', fn: () => NPC.rob(r) };
     let best = null, bd = 1.9;
@@ -10600,7 +10895,7 @@ const Main = {
     if (Game.mode !== 'play' || Interior.on) return;     // entrou numa loja: a rua para aqui
     if (Game.hitStop > 0) { Game.hitStop -= dt; dt *= .15; }
     else if (Rampas.lento()) dt *= .38;      // câmera lenta durante o salto
-    Pop.update(dt); updateAI(dt); NPC.update(dt);
+    Pop.update(dt); updateAI(dt); NPC.update(dt); Bairro.update(dt); Bandidos.update(dt);
     Barcos.update(dt); Heist.update(dt);
     for (const v of Game.vehicles) updateVehicle(v, dt);
     collideVehicles();
@@ -10755,7 +11050,7 @@ const Main = {
     drawSkids(c); drawCityAnim(c, fx, fz); drawThrown(); Barcos.draw(c); Boom.draw(c); Socorro.draw(c); Rampas.draw(c); if (!title) Cachorro.draw();
     for (const q of Game.pickups) if (seen(q, 80)) drawPickup(q);
     if (!title) {
-      if (Game.mode === 'play') { Missions.draw(); Vida.draw(); Social.draw(); }
+      if (Game.mode === 'play') { Missions.draw(); Vida.draw(); Social.draw(); Bairro.draw(); }
       for (const s of SPOTS) {
         const q = World.places[s.id]; if (!seen(q, 90) || Game.mode !== 'play') continue;
         G.reset(); G.t(q.x, groundY(q.x, q.z), q.z); G.disc(0, .05, 0, 1.25, hex(S.houses.includes(s.id) ? '#6dff8f' : s.col), .3, true);
