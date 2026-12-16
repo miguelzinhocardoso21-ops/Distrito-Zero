@@ -358,8 +358,8 @@ const GLSL_SKY = `
 uniform vec3 uFog,uZenith,uGlow,uSkySun;
 vec3 skyCol(vec3 d){float h=clamp(d.y,0.0,1.0);vec3 c=mix(uFog,uZenith,pow(h,0.5));float s=max(dot(d,uSkySun),0.0);
 return c+uGlow*(pow(s,6.0)*0.28+pow(s,48.0)*0.4);}
-vec3 grade(vec3 c){c=clamp(c,0.0,1.0);float l=dot(c,vec3(0.299,0.587,0.114));c=clamp(mix(vec3(l),c,1.12)+vec3(0.050,0.004,0.060)*max(1.0-l*1.7,0.0),0.0,1.0);
-return c*(0.83+c*(0.51-0.34*c));}`;
+vec3 grade(vec3 c){c=clamp(c,0.0,1.0);float l=dot(c,vec3(0.299,0.587,0.114));c=clamp(mix(vec3(l),c,1.17)+vec3(0.050,0.004,0.060)*max(1.0-l*1.7,0.0),0.0,1.0);
+c=c*(0.83+c*(0.51-0.34*c));return mix(c,c*c*(3.0-2.0*c),0.2)*vec3(1.015,1.0,0.985);}`;
 const GLSL_HEAD = `
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -1771,7 +1771,7 @@ function randomLook(kind) {
   if (kind === 'gang') Object.assign(l, { top: pick(['jaqueta', 'regata', 'moletom']), topColor: pick(['#7d1f28', '#8b1e2d']), pants: '#2a2d33', hat: Math.random() < .5 ? 'gorro' : 'nenhum', hatColor: '#b3262d' });
   if (kind === 'guard') Object.assign(l, { top: 'terno', topColor: '#2b2f36', pants: '#2b2f36', shoes: '#14161a', glasses: 'escuros', hat: 'nenhum' });
   if (kind === 'boss') Object.assign(l, { top: 'terno', topColor: '#7a1230', pants: '#1b1f26', hair: 'moicano', hairColor: '#e8e8e8', beard: 'barba', glasses: 'escuros', hat: 'nenhum' });
-  return l;
+  return Roupa.variar(l, kind);
 }
 
 const groundY = (x, z) => {
@@ -1903,8 +1903,9 @@ function drawHumanoid(L, x, y, z, h, s, p, flash, detail) {
     G.rx(p.rag ? p.rag.l[side < 0 ? 2 : 3] : swing ? -1.4 * swing : p.sit ? -1.35 : kick ? p.kickHip : l.hip);
     G.cube(0, -.22, 0, .29, .48, .32, L.skirt ? skin : pants, em);
     G.t(0, -.45, 0); G.rx(p.rag || p.sit && !swing ? 0 : swing ? .9 * swing : kick ? p.kickKnee : l.knee);
-    G.cube(0, -.2, -.004, .27, .44, .3, L.skirt ? skin : pants, em);
+    G.cube(0, -.2, -.004, .27, .44, .3, L.skirt || L.bermuda ? skin : pants, em);
     G.cube(0, -.43, .05, .31, .15, .42, shoes, em);
+    if (detail) Roupa.perna(L, c, em, pants, shoes, side);
     G.pop();
   }
   // tronco: inclina para a frente correndo e gira ao contrário das pernas
@@ -1925,6 +1926,7 @@ function drawHumanoid(L, x, y, z, h, s, p, flash, detail) {
   if (bare) for (const side of [-1, 1]) G.cube(side * .34 * slim, 1.64, 0, .12, .2, .36, skin, em);
   G.cube(0, .97, 0, .63 * slim, .09, .37, dark, em);
   if (detail) {
+    Roupa.torso(L, c, em, st, top, slim, skin); Roupa.acessorios(L, c, em, skin);
     if (st === 'jaqueta') { G.cube(0, 1.36, .205, .16, .7, .04, c('#dcdcd6'), em); G.cube(0, 1.7, .2, .5, .08, .08, c(shadeHex(L.topColor, .6)), em); }
     if (st === 'terno') { G.cube(0, 1.5, .205, .22, .42, .03, c('#f4f4f0'), em); G.cube(0, 1.46, .225, .08, .38, .02, c('#c0202c'), em); }
     if (st === 'moletom') { G.cube(0, 1.76, -.22, .46, .24, .18, top, em); G.cube(0, 1.14, .19, .4, .18, .03, c(shadeHex(L.topColor, .7)), em); }
@@ -1942,6 +1944,7 @@ function drawHumanoid(L, x, y, z, h, s, p, flash, detail) {
   G.cube(0, 1.78, 0, .24, .12, .24, skin, em);
   G.cube(0, 2.04, 0, .44, .44, .43, skin, em);
   if (detail) {
+    Roupa.rosto(L, c, em, skin, dark, detail);
     for (const e of [-1, 1]) { G.cube(e * .1, 2.07, .218, .07, .065, .015, dark, em); G.cube(e * .1, 2.14, .218, .12, .03, .015, hc, em); }
     G.cube(0, 1.92, .218, .14, L.fem ? .045 : .028, .012, c(L.fem ? '#c23c5a' : '#8a4a42'), em);
     if (L.beard === 'barba') { G.cube(0, 1.86, .19, .45, .09, .09, hc, em); G.cube(-.2, 1.93, .12, .06, .2, .2, hc, em); G.cube(.2, 1.93, .12, .06, .2, .2, hc, em); }
@@ -1978,6 +1981,7 @@ function drawHumanoid(L, x, y, z, h, s, p, flash, detail) {
     if (elbow) { G.t(0, -.37, 0); G.rx(-elbow); G.t(0, .37, 0); }
     G.cube(0, -.52, 0, .21, .32, .24, long ? top : skin, em);
     G.cube(0, -.75, 0, .19, .17, .21, skin, em);
+    if (detail && side > 0) Roupa.pulso(L, c, em);
     if (side < 0 && p.weapon && p.weapon !== 'punho') drawHeldWeapon(p.weapon, c);
     G.pop();
   }
@@ -10866,6 +10870,62 @@ Object.assign(Realismo, {
   }
 });
 function dt0() { return 1 / 60; }
+// ===== Roupas e rostos mais detalhados =====
+// variar(): sorteia estilos de camisa, calça, calçado e acessórios. As funções desenham os detalhes (só de perto).
+const Roupa = {
+  TOPS: ['social', 'polo', 'listrada', 'xadrez', 'time', 'camiseta', 'regata'],
+  variar(l, kind) {
+    if (kind === 'civ' || kind === 'gang') {
+      if (kind === 'civ' && Math.random() < .5) l.top = pick(this.TOPS);
+      if (!l.skirt && Math.random() < .55) l.jeans = true;
+      if (!l.skirt && !l.fem && Math.random() < .2) l.bermuda = true;
+      l.cal = pick(['tenis', 'tenis', 'tenis', 'bota', 'social']);
+      const acc = [];
+      if (Math.random() < .3) acc.push('relogio');
+      if (Math.random() < .2) acc.push('corrente');
+      if (Math.random() < .22) acc.push('mochila');
+      if (Math.random() < .18 && !acc.includes('mochila')) acc.push('bolsa');
+      if (Math.random() < .15) acc.push('fone');
+      if (l.fem && Math.random() < .35) acc.push('brinco');
+      if (!l.skirt && Math.random() < .6) acc.push('cinto');
+      l.acc = acc; l.velho = Math.random() < .12;
+      if (l.velho) l.hairColor = '#b8b8b4';
+      l.mochilaCor = pick(['#2f5d3a', '#7a1f28', '#2a3f6e', '#3a3d42', '#c27a2e']);
+    }
+    return l;
+  },
+  tem(L, k) { return L.acc && L.acc.includes(k); },
+  perna(L, c, em, pants, shoes, side) {
+    const sh = typeof pants === 'string' ? hex(pants) : pants;
+    if (L.jeans && !L.skirt) { const d = c(shadeHex(L.pants, .78)); G.cube(side * .02, -.1, .165, .15, .14, .012, d, em); G.cube(0, -.2, .155, .02, .42, .012, c(shadeHex(L.pants, 1.25)), em); }
+    G.cube(0, -.5, .05, .33, .05, .44, c(L.cal === 'bota' ? '#0e0e10' : '#ecece6'), em);
+    if (L.cal === 'bota') G.cube(0, -.33, 0, .29, .22, .31, shoes, em);
+    else if (L.cal === 'social') G.cube(0, -.42, .26, .24, .06, .08, c('#ffffff0d'.slice(0, 7)), 0);
+    else G.cube(0, -.38, .15, .16, .03, .12, c('#f6f6f2'), em);
+  },
+  torso(L, c, em, st, top, slim, skin) {
+    const dk = c(shadeHex(L.topColor, .62)), lt = c(shadeHex(L.topColor, 1.35));
+    if (st === 'social') { G.cube(0, 1.78, .02, .36, .08, .32, c('#f4f4f0'), em); G.cube(0, 1.4, .212, .05, .6, .01, dk, em); for (let i = 0; i < 4; i++) G.cube(0, 1.22 + i * .15, .22, .03, .03, .01, c('#f4f4f0'), em); }
+    if (st === 'polo') { G.cube(0, 1.78, .02, .34, .08, .3, lt, em); G.cube(0, 1.62, .212, .07, .2, .01, dk, em); G.cube(0, 1.66, .222, .03, .03, .01, c('#f4f4f0'), em); }
+    if (st === 'listrada') for (let k = 0; k < 4; k++) G.cube(0, 1.34 + k * .14, 0, .775 * slim, .05, .425, dk, em);
+    if (st === 'xadrez') { for (let k = 0; k < 4; k++) G.cube(0, 1.34 + k * .14, 0, .775 * slim, .035, .43, dk, em); for (let k = -2; k <= 2; k++) G.cube(k * .14 * slim, 1.52, 0, .035, .43, .43, dk, em); }
+    if (st === 'time') { G.cube(0, 1.52, 0, .775 * slim, .08, .43, c('#f4f4f0'), em); G.cube(0, 1.46, -.215, .24, .26, .012, c('#f4f4f0'), em); G.cube(0, 1.46, -.222, .1, .2, .012, dk, em); G.cube(.2, 1.62, .212, .1, .1, .01, lt, em); }
+  },
+  acessorios(L, c, em, skin) {
+    if (this.tem(L, 'cinto')) G.cube(0, .98, .192, .1, .07, .02, c('#d4b24a'), em);
+    if (this.tem(L, 'corrente')) { G.cube(0, 1.72, .205, .3, .035, .02, c('#e0c050'), em); G.cube(0, 1.64, .212, .06, .08, .02, c('#e0c050'), em); }
+    if (this.tem(L, 'mochila')) { const k = c(L.mochilaCor); G.cube(0, 1.34, -.4, .5, .56, .26, k, em); G.cube(0, 1.2, -.54, .36, .22, .06, c(shadeHex(L.mochilaCor, .75)), em); for (const s of [-1, 1]) G.cube(s * .22, 1.5, -.2, .07, .5, .02, c('#1c1d21'), em); }
+    if (this.tem(L, 'bolsa')) { G.push(); G.t(0, 1.52, .02); G.rz(.72); G.cube(0, 0, .21, .05, .9, .02, c('#2a2218'), em); G.pop(); G.cube(.46, .9, .12, .12, .28, .3, c('#4a3524'), em); }
+  },
+  rosto(L, c, em, skin, dark, detail) {
+    for (const e of [-1, 1]) { G.cube(e * .1, 2.07, .2165, .11, .08, .008, c('#f2f2ee'), em); G.cube(e * .225, 2.03, 0, .035, .1, .07, skin, em); }
+    G.cube(0, 1.99, .235, .07, .1, .05, c(shadeHex(typeof L.skin === 'string' ? L.skin : '#c8946a', .88)), em);
+    if (L.velho) for (const e of [-1, 1]) G.cube(e * .1, 2.0, .219, .1, .015, .008, c('#00000030'.slice(0, 7)), 0);
+    if (this.tem(L, 'brinco')) for (const e of [-1, 1]) G.cube(e * .24, 1.96, 0, .03, .06, .03, c('#e0c050'), em);
+    if (this.tem(L, 'fone')) { for (const e of [-1, 1]) G.cube(e * .255, 2.04, 0, .07, .2, .2, c('#17191d'), em); G.cube(0, 2.27, 0, .5, .04, .1, c('#17191d'), em); }
+  },
+  pulso(L, c, em) { if (this.tem(L, 'relogio')) G.cube(0, -.7, 0, .22, .05, .24, c('#aeb6c2'), em); }
+};
 // ===== Dia e noite =====
 const Env = { night: 0, sunDir: new Float32Array(3), skySun: new Float32Array(3), sun: [1, 1, 1], amb: [1, 1, 1], ground: [.4, .3, .3], fog: [.9, .7, .8], zenith: [.4, .6, .9], glow: [1, .6, .5], far: 420 };
 const mix3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
