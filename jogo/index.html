@@ -3762,7 +3762,7 @@ function killActor(t, by, o) {
   if (by === Game.player) {
     S.stats.nocautes++;
     if (t.team === 'cop') Police.crime('copKill', t.x, t.z);
-    else if (t.team === 'civ') Police.crime('killCiv', t.x, t.z);
+    else if (t.team === 'civ') { Police.crime('killCiv', t.x, t.z); Serial.inocente(); }
   }
   if (!t.noLoot) {
     const j = () => [t.x + rand(-.8, .8), t.z + rand(-.8, .8)];
@@ -3810,7 +3810,7 @@ const Combat = {
     const p = Game.player; let i = WORDER.indexOf(p.weapon);
     for (let k = 0; k < WORDER.length; k++) { i = (i + d + WORDER.length) % WORDER.length; if (this.has(WORDER[i]) && !(p.car && WEAPONS[WORDER[i]].melee)) { this.select(WORDER[i]); return; } }
   },
-  select(w) { const p = Game.player; if (!p.arsenal[w] || p.weapon === w) return; p.weapon = w; p.reloadT = 0; p.rlEv = null; p.cool = Math.max(p.cool, .3); p.atk = 0; Sfx.play('ui'); },
+  select(w) { const p = Game.player; if (Serial.on && !Serial.armaOk(w)) { UI.toast('Código: só arma branca', 'bad'); return; } if (!p.arsenal[w] || p.weapon === w) return; p.weapon = w; p.reloadT = 0; p.rlEv = null; p.cool = Math.max(p.cool, .3); p.atk = 0; Sfx.play('ui'); },
   reload() {
     const p = Game.player, w = WEAPONS[p.weapon]; if (w.melee || w.thrown || p.reloadT > 0) return;
     const a = p.ammo[p.weapon]; if (!a || a.mag >= w.mag || a.res <= 0) return;
@@ -7156,10 +7156,11 @@ Object.assign(UI, {
       ? [['Direcional (esquerda)', 'Andar e dirigir. Até o fim, corre e gasta fôlego'], ['Arrastar à direita', 'Girar a câmera'], ['ATACAR', 'Soco, taco ou tiro (segure)'], ['ESQUIVA / FREIO', 'Rolar a pé, freio de mão no veículo'], ['MIRAR', 'Liga e desliga a mira com zoom (arma de fogo)'], ['AÇÃO', 'Entrar, sair, falar, comprar'], ['ARMA (toque)', 'Próxima arma'], ['ARMA (segure e arraste)', 'Roda de armas: arraste até a arma e solte'], ['Tocar na arma (no alto)', 'Próxima arma'], ['Tocar no minimapa', 'Mapa da cidade'], ['Botão do celular', 'Serviços, seu carro, táxi e lanche'], ['NITRO', 'No carro com nitro instalado']]
       : [['WASD ou setas', 'Andar e dirigir'], ['Shift', 'Correr (gasta fôlego)'], ['Mouse', 'Girar a câmera'], ['Clique ou J', 'Soco, taco ou tiro'], ['Espaço', 'Esquiva a pé, freio de mão'], ['Botão direito (segure) ou C', 'Mirar: zoom, câmera no ombro direito'], ['E', 'Entrar, sair, falar, comprar'], ['Q (toque)', 'Próxima arma'], ['Q (segure)', 'Roda de armas: mova o mouse até a arma e solte'], ['Roda do mouse ou 1 a 8', 'Trocar de arma (7 granada, 8 molotov)'], ['R', 'Recarregar'], ['H', 'Buzina'], ['Shift no carro', 'Nitro (se instalado)'], ['M', 'Mapa'], ['T', 'Celular'], ['Esc ou P', 'Pausa']];
     this.screen(`<div class="card"><header><h2>Pausado</h2><b class="cash">${fmt(S.money)}</b></header><div class="scroll">
-<div class="menu wrap">${btn('Continuar', 'resume', '', 'gold')}${btn('Mapa', 'map')}${btn('Minha vida', 'vida')}${btn('Som: ' + (Sfx.muted ? 'desligado' : 'ligado'), 'mute')}${btn('Vozes: ' + (NPC.voices ? 'ligadas' : 'desligadas'), 'voices')}${btn('Gráficos: ' + (Main.quality ? 'bonitos' : 'leves'), 'quality')}${btn('Clima: ' + Clima.nomeModo(), 'clima')}${btn('Tela cheia', 'full')}${Missions.cur ? btn('Abandonar missão', 'quit', '', 'danger') : ''}${btn('Menu inicial', 'menu')}</div>
+<div class="menu wrap">${btn('Continuar', 'resume', '', 'gold')}${btn('Mapa', 'map')}${btn('Modo Serial Killer: ' + (Serial.on ? 'LIGADO' : 'desligado'), 'serial', '', Serial.on ? 'gold' : '')}${btn('Minha vida', 'vida')}${btn('Som: ' + (Sfx.muted ? 'desligado' : 'ligado'), 'mute')}${btn('Vozes: ' + (NPC.voices ? 'ligadas' : 'desligadas'), 'voices')}${btn('Gráficos: ' + (Main.quality ? 'bonitos' : 'leves'), 'quality')}${btn('Clima: ' + Clima.nomeModo(), 'clima')}${btn('Tela cheia', 'full')}${Missions.cur ? btn('Abandonar missão', 'quit', '', 'danger') : ''}${btn('Menu inicial', 'menu')}</div>
 <h3>Controles</h3><dl>${keys.map(k => `<dt>${k[0]}</dt><dd>${k[1]}</dd>`).join('')}</dl>
 <p class="note">Missões: ${S.stats.missoes} · Inimigos derrubados: ${S.stats.nocautes} · Total ganho: ${fmt(S.stats.ganhos)}</p></div></div>`, 'center');
     this.on = {
+      serial: () => { Serial.liga(!Serial.on); this.close(); },
       resume: () => this.close(), map: () => this.bigMap(), vida: () => this.vida('pause'),
       mute: () => { Sfx.setMuted(!Sfx.muted); this.pause(); },
       voices: () => { NPC.setVoices(!NPC.voices); this.pause(); },
@@ -10396,7 +10397,7 @@ const Moradia = {
     if (!this.sus) return;
     if (w === 'punho' || !WEAPONS[w].melee) { Sfx.play('deny'); UI.toast('Equipe uma arma branca (faca, katana ou taco)', 'bad'); return; }
     const a = this.pessoa; if (a) { a.sitting = false; a.lying = true; a.y = .25; a.h = 0; }
-    this.sus = false; Sfx.play(WEAPONS[w].hit || 'punch'); Money.add(700); Vigia.feito();
+    this.sus = false; Sfx.play(WEAPONS[w].hit || 'punch'); Money.add(700); Vigia.feito(); if (Serial.on) Serial.noite();
     UI.banner('SUSPEITO ELIMINADO', `+${fmt(700)}<br>Abra o cofre escondido e saia antes que alguém apareça.`, 'good');
   },
   pegar(s) {
@@ -10646,7 +10647,7 @@ const Vigia = {
     if (v && (v.fase === 'vigiar' && v.dia !== S.day || S.day > v.dia + 2)) { S.vigia = null; return; }
     if (!v || v.fase === 'feito') {
       if (v && v.dia === S.day) return;
-      this.t -= dt; if (this.t > 0) return; this.t = 20;
+      this.t -= dt; if (this.t > 0) return; this.t = Serial.on ? 6 : 20;
       if (S.time < 8 || S.time > 17 || Police.stars || Missions.cur) return;
       for (let i = 0; i < 80; i++) {
         const r = pick(Rotina.lista), d = Bairro.porta(r); if (!d) continue;
@@ -10704,6 +10705,36 @@ const Disfarce = {
     NPC.say(a, `É ${S.proc.desc}! Foi ele!`, { force: true, pri: 2 });
     NPC.mind(a).reportT = rand(1.4, 2.4);
     UI.toast('Alguém te reconheceu pelas roupas!', 'bad');
+  }
+};
+// ===== Modo Serial Killer (desafio com regras, ligado no menu de pausa) =====
+// Regras: só arma branca; uma vítima por noite (o suspeito da casa marcada); inocente morto quebra o código (3 quebras = fim);
+// morrer ou ser preso encerra a caçada. O recorde de noites fica salvo.
+const Serial = {
+  get on() { return !!(S.serial && S.serial.on); },
+  liga(v) {
+    S.serial = S.serial || { noites: 0, quebras: 0, rec: 0 }; S.serial.on = v;
+    if (v) { S.serial.noites = 0; S.serial.quebras = 0; S.vigia = null; Vigia.t = 2; UI.banner('MODO SERIAL KILLER', 'Só arma branca. Uma vítima por noite: vigie o suspeito de dia, aja à noite.<br>Inocentes não! Morrer ou ser preso encerra a caçada.', 'bad', 6); }
+    Main.save();
+  },
+  armaOk(w) { return w === 'punho' || (WEAPONS[w] && WEAPONS[w].melee); },
+  update() {
+    if (!this.on || Game.mode !== 'play') return;
+    const p = Game.player; if (!this.armaOk(p.weapon) && !p.car) { p.weapon = p.arsenal.faca ? 'faca' : 'punho'; UI.toast('Código: só arma branca', 'bad'); }
+  },
+  noite() {
+    const s = S.serial; s.noites++; s.rec = Math.max(s.rec, s.noites);
+    UI.toast(`Noite ${s.noites} concluída${s.noites >= s.rec ? ' (recorde!)' : ''}`, 'good');
+  },
+  inocente() {
+    if (!this.on) return; const s = S.serial; s.quebras++;
+    if (s.quebras >= 3) { this.fim('Você virou um assassino qualquer.'); return; }
+    UI.toast(`Código quebrado (${s.quebras}/3): só quem merece!`, 'bad');
+  },
+  fim(msg) {
+    if (!this.on) return; const s = S.serial;
+    UI.banner('FIM DA CAÇADA', `${msg}<br>Noites: ${s.noites} · Recorde: ${s.rec}`, 'bad', 6);
+    s.noites = 0; s.quebras = 0; S.vigia = null; Main.save();
   }
 };
 // ===== Dia e noite =====
@@ -10966,11 +10997,13 @@ const Main = {
   // ----- morte, prisão e retorno -----
   playerDown() {
     if (this.respawnKind) return;
+    Serial.fim('Você morreu.');
     const p = Game.player; if (p.car) { const v = p.car; ejectDriver(v); }
     this.respawnKind = 'down'; this.respawnT = 4.6; UI.wasted(true); Sfx.play('fail');
     Game.parts = Game.parts.filter(q => !q.blood);      // tela de WASTED limpa, sem sangue
   },
   busted() {
+    if (!this.respawnKind) Serial.fim('Você foi preso.');
     if (this.respawnKind) return;
     const p = Game.player; if (p.car) { p.car.vx = p.car.vz = 0; ejectDriver(p.car); }
     p.dead = true; p.noFall = true; p.deadT = 0; this.respawnKind = 'busted'; this.respawnT = 3.2; Police.bust = 0; UI.banner('PRESO!', 'Direto para a delegacia', 'bad', 3.2); Sfx.play('fail');
@@ -11073,7 +11106,7 @@ const Main = {
     if (Game.mode !== 'play' || Interior.on) return;     // entrou numa loja: a rua para aqui
     if (Game.hitStop > 0) { Game.hitStop -= dt; dt *= .15; }
     else if (Rampas.lento()) dt *= .38;      // câmera lenta durante o salto
-    Pop.update(dt); updateAI(dt); NPC.update(dt); Bairro.update(dt); Bandidos.update(dt); Fofoca.update(dt); Vigia.update(dt); Disfarce.update(dt);
+    Pop.update(dt); updateAI(dt); NPC.update(dt); Bairro.update(dt); Bandidos.update(dt); Fofoca.update(dt); Vigia.update(dt); Disfarce.update(dt); Serial.update();
     Barcos.update(dt); Heist.update(dt);
     for (const v of Game.vehicles) updateVehicle(v, dt);
     collideVehicles();
