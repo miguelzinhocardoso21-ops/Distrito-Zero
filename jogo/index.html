@@ -2230,7 +2230,7 @@ function drawActor(a, detail) {
   if (a.rag) { const r = a.rag; Object.assign(p, { rag: r, fall: 0, roll: 0, weapon: null, elbowR: 0, elbowL: 0, armR: r.l[0], armL: r.l[1], spread: .35, twist: 0, amt: 0, lean: 0, bend: 0, stance: 0, headX: r.head ? -.75 : 0, headY: 0, bank: 0, lunge: 0, sway: 0 }); }
   if (a.sitting) Object.assign(p, { sit: true, amt: 0, armR: -.55, armL: -.55, elbowR: .7, elbowL: .7, spread: .08, weapon: null, back: null, hip: null, headY: 0, lean: 0, bend: 0 });
   if (a.lying) Object.assign(p, { fall: 1, amt: 0, armR: .05, armL: .05, elbowR: .1, elbowL: .1, spread: .12, twist: 0, lean: 0, bend: 0, stance: 0, headX: 0, headY: Math.sin(Game.t * .7) * .1, weapon: null, back: null, hip: null });
-  extraPose(a, p); Social.pose(a, p); Socorro.pose(a, p); Cachorro.pose(a, p); Academia.pose(a, p); Cozinha.pose(a, p); Scan.pose(a, p); Rotina.pose(a, p); Fofoca.pose(a, p); smoothPose(a, p); Nado.pose(a, p);
+  extraPose(a, p); Social.pose(a, p); Socorro.pose(a, p); Cachorro.pose(a, p); Academia.pose(a, p); Cozinha.pose(a, p); Scan.pose(a, p); Rotina.pose(a, p); Fofoca.pose(a, p); Realismo.pose(a, p); smoothPose(a, p); Nado.pose(a, p);
   drawHumanoid(a.look, a.x, a.y, a.z, a.h, a.scale, p, a.flash > 0, detail);
 }
 
@@ -3931,6 +3931,7 @@ const Combat = {
 function muzzleFx(a, yaw, mx, mz, w) {
   const y = a.y + 1.55, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = fz, rz = -fx, big = w.pellets ? 1.5 : 1;
   spark(mx, y, mz, hex('#ffe38a'), 3, 1.5, .14);
+  if (!w.melee) Realismo.cartucho(a, yaw);
   if (Game.parts.length < 250) {
     Game.parts.push({ x: mx, y, z: mz, vx: 0, vy: 0, vz: 0, life: .055, max: .055, size: .34 * big, col: hex('#fff4b8'), g: 0, em: 1 });
     Game.parts.push({ x: a.x + fx * .45 + rx * .25, y: y - .1, z: a.z + fz * .45 + rz * .25, vx: rx * rand(1.8, 3.2) + rand(-.5, .5), vy: rand(2.2, 4), vz: rz * rand(1.8, 3.2) + rand(-.5, .5), life: .9, max: .9, size: w.pellets ? .09 : .06, col: hex(w.pellets ? '#c0392b' : '#d9a93a'), g: 16, em: 1 });
@@ -10782,6 +10783,55 @@ const Provas = {
   },
   blips() { const h = this.ch; return h && h.fase === 'ativa' && !h.a.dead ? [{ x: h.a.x, z: h.a.z, ch: '$', col: '#ff5a5a', big: true, label: 'Chantagista' }] : []; }
 };
+// ===== Realismo: poças de sangue, cartuchos no chão, gente fumando e falando no celular =====
+const Realismo = {
+  poca: [], vistos: new WeakSet(), t: 0,
+  update(dt) {
+    if (Game.mode !== 'play' && Game.mode !== 'pause') return;
+    for (const p of this.poca) p.r = Math.min(p.max, p.r + dt * .12);
+    this.t -= dt; if (this.t > 0) return; this.t = .7;
+    for (const a of Game.actors) {
+      if (!a.dead || this.vistos.has(a) || a.car || a.inWater) continue;
+      if (a.fall !== undefined && a.fall < .8 && !a.lying) continue;
+      this.vistos.add(a);
+      if (this.poca.length > 24) this.poca.shift();
+      this.poca.push({ x: a.x, z: a.z, y: (a.y || 0) + .03, r: .15, max: rand(.7, 1.1), t: Game.t, rot: rand(0, 6), seed: Math.random() });
+    }
+    this.poca = this.poca.filter(p => Game.t - p.t < 240);
+  },
+  draw(c) {
+    for (const p of this.poca) {
+      if (dist(p.x, p.z, c.x, c.z) > 60) continue;
+      const k = Game.t - p.t > 200 ? clamp((240 - (Game.t - p.t)) / 40, .1, 1) : 1, r = p.r * k;
+      G.reset(); G.t(p.x, p.y, p.z); G.ry(p.rot);
+      G.cube(0, 0, 0, r * 1.7, .015, r * 1.3, hex('#4a0a10'));
+      G.cube(r * .35, .004, r * .2, r * 1.1, .015, r * 1.5, hex('#5e0d14'));
+      G.cube(-r * .3, .008, -r * .3, r * .9, .015, r * .8, hex('#3a070c'));
+    }
+  },
+  cartucho(a, yaw) {
+    if (Game.parts.length > 280) return;
+    const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = fz, rz = -fx;
+    Game.parts.push({ x: a.x + fx * .3 + rx * .2, y: a.y + 1.3, z: a.z + fz * .3 + rz * .2, vx: rx * rand(1.5, 2.6), vy: rand(2, 3.2), vz: rz * rand(1.5, 2.6), life: 1.6, max: 1.6, size: .07, col: hex('#d9b24a'), g: 14, em: 0 });
+  },
+  pose(a, p) {
+    if (a.team !== 'civ' || a.dead || a.car || !a.ai || a.ai.type !== 'ped' || a.papo || a.sitting || a.lying || a.cliente) return;
+    if (a.rz === undefined) { const h = ((a.aseed || 0) * 7.13) % 1; a.rz = h < .09 ? 'fuma' : h < .2 ? 'cel' : 0; }
+    if (!a.rz) return;
+    const T = Game.t + (a.aseed || 0);
+    if (a.rz === 'cel') {
+      Object.assign(p, { armR: -2.15, elbowR: 2.0, headY: .25 + Math.sin(T * .8) * .08, headX: -.05 });
+    } else {
+      const ph = T % 12;
+      if (ph < 3.6) {
+        const k = Math.min(1, Math.min(ph, 3.6 - ph) * 2.5);
+        Object.assign(p, { armR: -2.0 * k, elbowR: 1.9 * k, headX: -.08 * k });
+        if (ph > 1 && ph < 2.8 && Math.random() < dt0() * 1.2) smoke(a.x + Math.sin(a.h) * .22, a.y + 1.62, a.z + Math.cos(a.h) * .22, .13, [.85, .85, .87], 1.3);
+      }
+    }
+  }
+};
+function dt0() { return 1 / 60; }
 // ===== Dia e noite =====
 const Env = { night: 0, sunDir: new Float32Array(3), skySun: new Float32Array(3), sun: [1, 1, 1], amb: [1, 1, 1], ground: [.4, .3, .3], fog: [.9, .7, .8], zenith: [.4, .6, .9], glow: [1, .6, .5], far: 420 };
 const mix3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -11152,7 +11202,7 @@ const Main = {
     if (Game.mode !== 'play' || Interior.on) return;     // entrou numa loja: a rua para aqui
     if (Game.hitStop > 0) { Game.hitStop -= dt; dt *= .15; }
     else if (Rampas.lento()) dt *= .38;      // câmera lenta durante o salto
-    Pop.update(dt); updateAI(dt); NPC.update(dt); Bairro.update(dt); Bandidos.update(dt); Fofoca.update(dt); Vigia.update(dt); Disfarce.update(dt); Serial.update(); Provas.update(dt);
+    Pop.update(dt); updateAI(dt); NPC.update(dt); Bairro.update(dt); Bandidos.update(dt); Fofoca.update(dt); Vigia.update(dt); Disfarce.update(dt); Serial.update(); Realismo.update(dt); Provas.update(dt);
     Barcos.update(dt); Heist.update(dt);
     for (const v of Game.vehicles) updateVehicle(v, dt);
     collideVehicles();
@@ -11307,7 +11357,7 @@ const Main = {
     drawSkids(c); drawCityAnim(c, fx, fz); drawThrown(); Barcos.draw(c); Boom.draw(c); Socorro.draw(c); Rampas.draw(c); if (!title) Cachorro.draw();
     for (const q of Game.pickups) if (seen(q, 80)) drawPickup(q);
     if (!title) {
-      if (Game.mode === 'play') { Missions.draw(); Vida.draw(); Social.draw(); Bairro.draw(); }
+      if (Game.mode === 'play') { Missions.draw(); Vida.draw(); Social.draw(); Bairro.draw(); Realismo.draw(c); }
       for (const s of SPOTS) {
         const q = World.places[s.id]; if (!seen(q, 90) || Game.mode !== 'play') continue;
         G.reset(); G.t(q.x, groundY(q.x, q.z), q.z); G.disc(0, .05, 0, 1.25, hex(S.houses.includes(s.id) ? '#6dff8f' : s.col), .3, true);
