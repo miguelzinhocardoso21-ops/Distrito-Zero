@@ -10588,6 +10588,7 @@ const Fofoca = {
   registrar(tipo, x, z, bandido) {
     if (!this.PAPOS[tipo]) return;
     if (!bandido) Disfarce.marca();
+    if (!bandido && tipo !== 'corpo') Realismo.filmar(x, z);
     const e = this.log.find(q => q.tipo === tipo && Game.t - q.t < 30 && dist(q.x, q.z, x, z) < 35);
     if (e) { e.t = Game.t; return; }
     this.log.push({ tipo, x, z, t: Game.t, q: bandido ? 'um bandido' : this.quem(), n: 0 });
@@ -10796,6 +10797,7 @@ const Realismo = {
   update(dt) {
     if (Game.mode !== 'play' && Game.mode !== 'pause') return;
     for (const p of this.poca) p.r = Math.min(p.max, p.r + dt * .12);
+    this.tickFilme();
     this.t -= dt; if (this.t > 0) return; this.t = .7;
     for (const a of Game.actors) {
       if (!a.dead || this.vistos.has(a) || a.car || a.inWater) continue;
@@ -10822,6 +10824,7 @@ const Realismo = {
     Game.parts.push({ x: a.x + fx * .3 + rx * .2, y: a.y + 1.3, z: a.z + fz * .3 + rz * .2, vx: rx * rand(1.5, 2.6), vy: rand(2, 3.2), vz: rz * rand(1.5, 2.6), life: 1.6, max: 1.6, size: .07, col: hex('#d9b24a'), g: 14, em: 0 });
   },
   pose(a, p) {
+    if (a.filma > Game.t) { Object.assign(p, { armR: -1.75, elbowR: 1.25, weapon: 'fone', headX: -.04 }); return; }
     if (a.team !== 'civ' || a.dead || a.car || !a.ai || a.ai.type !== 'ped' || a.papo || a.sitting || a.lying || a.cliente) return;
     if (a.rz === undefined) { const h = ((a.aseed || 0) * 7.13) % 1; a.rz = h < .09 ? 'fuma' : h < .2 ? 'cel' : 0; }
     if (!a.rz) return;
@@ -10867,6 +10870,25 @@ Object.assign(Realismo, {
         for (const [lx, lz] of [[.24, 0], [-.24, 0], [0, .24], [0, -.24]]) { G.cube(lx, 4.55, lz, .12, .24, .12, red ? hex('#ff2b2b') : hex('#3a0d0d'), red ? 1 : 0); G.cube(lx, 4.05, lz, .12, .24, .12, red ? hex('#0d3a1a') : hex('#2bff55'), red ? 0 : 1); }
       }
     }
+  }
+});
+Object.assign(Realismo, {
+  filmando: [],
+  filmar(x, z) {
+    let n = 0;
+    for (const a of Game.actors) {
+      if (n >= 4) break;
+      if (a.team !== 'civ' || a.dead || a.car || a.filma > Game.t || !a.ai || a.ai.type !== 'ped' || a.ai.panic > 0 || a.amigo || a.cliente || a.dormindo) continue;
+      if (dist(a.x, a.z, x, z) > 30 || !World.los(a.x, a.z, x, z)) continue;
+      a.filma = Game.t + 9; a.h = Math.atan2(x - a.x, z - a.z); a.ai0 = a.ai; a.ai = { type: 'wait', panic: 0, speed: 0, dir: 1 }; this.filmando.push(a); n++;
+    }
+    if (n >= 2) this.viral = { t: Game.t + 6, n };
+  },
+  tickFilme() {
+    for (const a of this.filmando) if (a.filma <= Game.t || a.dead) { if (!a.dead && a.ai0) a.ai = Object.assign({ type: 'ped', dir: 1, panic: 0, speed: 1.6 }, spawnPedPath(a)); a.filma = 0; a.ai0 = null; }
+    this.filmando = this.filmando.filter(a => a.filma);
+    const v = this.viral;
+    if (v && Game.t > v.t) { this.viral = null; if (Police.stars < 2) { UI.banner('VIRALIZOU', `${v.n} pessoas filmaram e postaram. A polícia viu o vídeo.`, 'bad'); Police.add(Police.TH[1]); } }
   }
 });
 function dt0() { return 1 / 60; }
