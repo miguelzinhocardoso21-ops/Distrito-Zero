@@ -4018,6 +4018,7 @@ function shot(muzzle, aim, errYaw, errPitch, w, shooter) {
   const wall = World.ray3(muzzle.x, muzzle.y, muzzle.z, m.x, m.y, m.z, len);
   if (wall < len - .6) { hit = null; kind = ''; r.x = muzzle.x + m.x * wall; r.y = muzzle.y + m.y * wall; r.z = muzzle.z + m.z * wall; r.t = wall; }
   Game.tracers.push({ ax: muzzle.x + m.x * .7, ay: muzzle.y + m.y * .7, az: muzzle.z + m.z * .7, bx: r.x, by: r.y, bz: r.z, t: .06, col: hex('#ffe9a0') });
+  if (!hit && !kind && r.y > .2 && r.t < w.range - .5) Realismo.furo(r.x, r.y, r.z);
   const fall = w.pellets ? clamp(1.35 - r.t / w.range, .3, 1) : 1;
   if (kind === 'actor') {
     const head = headHit(aim, d, hit, w);
@@ -4309,6 +4310,7 @@ function updateCarAI(v, dt) {
   if (ai.mode === 'chase') spd = v.spec.max * .66;
   const turning = ai.pts.slice(0, 2).some(q => q.turn && dist(v.x, v.z, q.x, q.z) < 14);
   if (turning) spd = Math.min(spd, ai.mode === 'cruise' ? 5.5 : 9.5);
+  if (ai.mode === 'cruise' && Realismo.vermelho(v, ai)) spd = 0;
   if (ai.mode === 'cruise' && blockedAhead(v, 5 + v.speed * .55)) { spd = 0; ai.wait = (ai.wait || 0) + dt; if (ai.wait > 3.5 && Math.random() < dt) { Sfx.play('horn', nearVol(v.x, v.z, 30) * .5); if (dp < 12) NPC.say(v, LINES.blocked); } if (ai.wait > 8) { spd = 3; } if (ai.wait > 10) ai.wait = 0; }
   else ai.wait = 0;
   aiDrive(v, w.x, w.z, spd, dt);
@@ -10831,6 +10833,37 @@ const Realismo = {
     }
   }
 };
+Object.assign(Realismo, {
+  furos: [], cruz: null,
+  furo(x, y, z) {
+    this.furos.push({ x, y, z, t: Game.t, r: rand(.07, .12) }); if (this.furos.length > 60) this.furos.shift();
+    spark(x, y, z, hex('#cfcfcf'), 3, 1.2, .1);
+  },
+  fase() { return Math.floor(Game.t / 12) % 2; },
+  vermelho(v, ai) {
+    if (!Graph.nodes || !ai.to) return false;
+    const n = Roads.pos(ai.to); if (!n || !n.nb || n.nb.length < 3) return false;
+    const d = dist(v.x, v.z, n.x, n.z); if (d < 4.5 || d > 19) return false;
+    const sx = Math.sin(v.h), sz = Math.cos(v.h); if ((n.x - v.x) * sx + (n.z - v.z) * sz <= 0) return false;
+    return (Math.abs(sx) > Math.abs(sz) ? 0 : 1) === this.fase();
+  },
+  drawExtra(c) {
+    for (const f of this.furos) { if (dist(f.x, f.z, c.x, c.z) > 45) continue; G.reset(); G.t(f.x, f.y, f.z); G.cube(0, 0, 0, f.r, f.r, f.r, hex('#1d1d1f')); G.cube(0, 0, 0, f.r * 2.1, f.r * .5, f.r * 2.1, hex('#8e8a84')); }
+    if (!this.cruz && Graph.nodes) this.cruz = Graph.nodes.filter(n => n.nb && n.nb.length >= 3);
+    if (!this.cruz) return;
+    const fz = this.fase(), cor = on => on ? hex('#ff2b2b') : hex('#2bff55');
+    for (const n of this.cruz) {
+      if (dist(n.x, n.z, c.x, c.z) > 70) continue;
+      for (const [ox, oz, eixo] of [[5, 5, 0], [-5, -5, 1]]) {
+        const red = eixo === fz;
+        G.reset(); G.t(n.x + ox, 0, n.z + oz);
+        G.cube(0, 2, 0, .14, 4, .14, hex('#3a3d42'));
+        G.cube(0, 4.3, 0, .42, 1.05, .42, hex('#1d1f23'));
+        for (const [lx, lz] of [[.24, 0], [-.24, 0], [0, .24], [0, -.24]]) { G.cube(lx, 4.55, lz, .12, .24, .12, red ? hex('#ff2b2b') : hex('#3a0d0d'), red ? 1 : 0); G.cube(lx, 4.05, lz, .12, .24, .12, red ? hex('#0d3a1a') : hex('#2bff55'), red ? 0 : 1); }
+      }
+    }
+  }
+});
 function dt0() { return 1 / 60; }
 // ===== Dia e noite =====
 const Env = { night: 0, sunDir: new Float32Array(3), skySun: new Float32Array(3), sun: [1, 1, 1], amb: [1, 1, 1], ground: [.4, .3, .3], fog: [.9, .7, .8], zenith: [.4, .6, .9], glow: [1, .6, .5], far: 420 };
@@ -11357,7 +11390,7 @@ const Main = {
     drawSkids(c); drawCityAnim(c, fx, fz); drawThrown(); Barcos.draw(c); Boom.draw(c); Socorro.draw(c); Rampas.draw(c); if (!title) Cachorro.draw();
     for (const q of Game.pickups) if (seen(q, 80)) drawPickup(q);
     if (!title) {
-      if (Game.mode === 'play') { Missions.draw(); Vida.draw(); Social.draw(); Bairro.draw(); Realismo.draw(c); }
+      if (Game.mode === 'play') { Missions.draw(); Vida.draw(); Social.draw(); Bairro.draw(); Realismo.draw(c); Realismo.drawExtra(c); }
       for (const s of SPOTS) {
         const q = World.places[s.id]; if (!seen(q, 90) || Game.mode !== 'play') continue;
         G.reset(); G.t(q.x, groundY(q.x, q.z), q.z); G.disc(0, .05, 0, 1.25, hex(S.houses.includes(s.id) ? '#6dff8f' : s.col), .3, true);
