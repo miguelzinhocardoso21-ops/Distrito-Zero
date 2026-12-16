@@ -10657,23 +10657,10 @@ const Vigia = {
         const r = pick(Rotina.lista), d = Bairro.porta(r); if (!d) continue;
         const e = dist(d.x, d.z, p.x, p.z); if (e < 90 || e > 380) continue;
         S.vigia = { rid: r.id, fase: 'vigiar', prog: 0, dia: S.day, feitos: v ? v.feitos : 0, inocente: !!Serial.on && Math.random() < .25 }; this.prog = 0;
-        UI.banner('CONTATO ANÔNIMO', `${r.nome} é suspeito de crimes graves (casa marcada no mapa).<br>Investigar de dia é opcional: serve pra descobrir a rotina e se ele é culpado. Você pode agir à noite direto.`, 'good'); Sfx.play('ui'); Main.save(); return;
+        UI.banner('CONTATO ANÔNIMO', `${r.nome} é suspeito de crimes graves (casa marcada no mapa).<br>${S.vigia.inocente ? 'Só há rumores, sem provas.' : pick(['Foi visto com seringas e ferramentas.', 'Dizem que tem fotos de vítimas.', 'Tem armas escondidas e golpes registrados.'])}<br>Aja à noite (20:30 às 5:00) com uma arma branca.`, 'good'); Sfx.play('ui'); Main.save(); return;
       }
       return;
     }
-    if (v.fase !== 'vigiar') return;
-    const d = Rotina.lista[v.rid].porta;
-    if (!p.car && !p.dead && S.time >= 6 && S.time < 20 && dist(p.x, p.z, d.x, d.z) < 26) {
-      this.prog += dt / 40;
-      if (this.prog >= 1) {
-        v.fase = 'noite'; this.prog = 0; Sfx.play('win'); Main.save();
-        const R = Rotina.lista[v.rid], n = R.nome, H = x => { x = (x % 24 + 24) % 24; return Math.floor(x) + 'h' + String(Math.round((x % 1) * 60)).padStart(2, '0'); };
-        const sai = R.acordar + R.arrumar; v.rotina = `Rotina: acorda ${H(R.acordar)}, sai ${H(sai)}, volta ${H(sai + R.cam * 2 + R.trabalho)}, dorme ${H(R.acordar + 24 - R.sono)}.`;
-        setTimeout(() => UI.toast(v.rotina, 'good'), 600);
-        if (v.inocente) UI.banner('NADA SUSPEITO', `${n} só tem rotina de família: crianças, mercado, trabalho.<br>O contato pode ter errado. Matar aqui quebra o código.`, 'bad', 6);
-        else UI.banner('PROVAS ENCONTRADAS', `${pick(['Seringas e ferramentas na garagem', 'Fotos de vítimas no porta-malas', 'Armas escondidas no quintal', 'Dinheiro sujo e registros de golpes'])} de ${n}.<br>Volte entre 20:30 e 5:00 (ou pegue ele na rua) com uma arma branca.`, 'good');
-      }
-    } else this.prog = Math.max(0, this.prog - dt / 80);
   },
   morte(t) {
     const v = S.vigia; if (!v || v.fase === 'feito' || !t.res || t.res.id !== v.rid) return false;
@@ -10682,13 +10669,8 @@ const Vigia = {
     UI.banner('SUSPEITO ELIMINADO NA RUA', `+${fmt(500)}<br>Saia daqui antes que alguém te veja.`, 'good'); return true;
   },
   feito() { const v = S.vigia; if (v) { v.fase = 'feito'; v.feitos = (v.feitos || 0) + 1; v.dia = S.day; } Main.save(); },
-  blips() { const v = S.vigia, r = this.casa(); if (v && v.fase === 'noite' && r && r.ator && !r.ator.dead && !Interior.on) return [{ x: r.ator.x, z: r.ator.z, ch: '?', col: '#b66bff', label: 'Suspeito (na rua)' }];  return v && r && r.porta && (v.fase === 'vigiar' || v.fase === 'noite') ? [{ x: r.porta.x, z: r.porta.z, ch: '?', col: '#b66bff', big: true, label: 'Casa suspeita' }] : []; },
-  draw(g, ui) {
-    const v = S.vigia; if (!v || v.fase !== 'vigiar' || this.prog <= 0) return;
-    const w = 220, x = (ui.W - w) / 2, y = 120; g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = 'rgba(10,12,18,.8)'; g.fillRect(x - 8, y - 20, w + 16, 46); g.font = '800 17px "Barlow Condensed",sans-serif'; g.fillStyle = '#d8b4ff'; g.fillText('VIGIANDO A CASA... ' + Math.round(this.prog * 100) + '%', ui.W / 2, y - 6);
-    g.fillStyle = '#ffffff22'; g.fillRect(x, y + 8, w, 8); g.fillStyle = '#b66bff'; g.fillRect(x, y + 8, w * clamp(this.prog, 0, 1), 8); g.restore();
-  }
+  blips() { const v = S.vigia, r = this.casa(); if (v && v.fase !== 'feito' && r && r.ator && !r.ator.dead && !Interior.on) return [{ x: r.ator.x, z: r.ator.z, ch: '?', col: '#b66bff', label: 'Suspeito (na rua)' }];  return v && r && r.porta && (v.fase === 'vigiar' || v.fase === 'noite') ? [{ x: r.porta.x, z: r.porta.z, ch: '?', col: '#b66bff', big: true, label: 'Casa suspeita' }] : []; },
+  draw() {}
 };
 // ===== Disfarce: as testemunhas lembram da sua roupa =====
 // Depois de um crime, a roupa que você usava fica "marcada". Quem te vê com ela pode te reconhecer e chamar a polícia;
