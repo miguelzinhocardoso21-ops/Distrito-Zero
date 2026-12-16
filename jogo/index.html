@@ -4475,7 +4475,7 @@ const Police = {
       this.seen = cops.some(a => dist(a.x, a.z, p.x, p.z) < 40 * Clima.vista() && World.los(a.x, a.z, p.x, p.z)) || cars.some(v => dist(v.x, v.z, p.x, p.z) < 34 * Clima.vista() && World.los(v.x, v.z, p.x, p.z));
       if (this.seen) { this.lx = p.x; this.lz = p.z; }
     }
-    this.need = (5 + s * 2.4) * (Face.covered() ? .65 : 1);     // com o rosto coberto é mais fácil sumir
+    this.need = (5 + s * 2.4) * (Face.covered() ? .65 : 1) * (Disfarce.mudou() ? .5 : 1);     // com o rosto coberto é mais fácil sumir
     if (this.seen) this.evade = 0; else this.evade += dt;
     if (this.evade > this.need) { this.clear(); UI.toast('Você despistou a polícia', 'good'); Sfx.play('pickup'); return; }
     this.cd -= dt;
@@ -10574,6 +10574,7 @@ const Fofoca = {
   },
   registrar(tipo, x, z, bandido) {
     if (!this.PAPOS[tipo]) return;
+    if (!bandido) Disfarce.marca();
     const e = this.log.find(q => q.tipo === tipo && Game.t - q.t < 30 && dist(q.x, q.z, x, z) < 35);
     if (e) { e.t = Game.t; return; }
     this.log.push({ tipo, x, z, t: Game.t, q: bandido ? 'um bandido' : this.quem(), n: 0 });
@@ -10672,6 +10673,37 @@ const Vigia = {
     const w = 220, x = (ui.W - w) / 2, y = 120; g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillStyle = 'rgba(10,12,18,.8)'; g.fillRect(x - 8, y - 20, w + 16, 46); g.font = '800 17px "Barlow Condensed",sans-serif'; g.fillStyle = '#d8b4ff'; g.fillText('VIGIANDO A CASA... ' + Math.round(this.prog * 100) + '%', ui.W / 2, y - 6);
     g.fillStyle = '#ffffff22'; g.fillRect(x, y + 8, w, 8); g.fillStyle = '#b66bff'; g.fillRect(x, y + 8, w * clamp(this.prog, 0, 1), 8); g.restore();
+  }
+};
+// ===== Disfarce: as testemunhas lembram da sua roupa =====
+// Depois de um crime, a roupa que você usava fica "marcada". Quem te vê com ela pode te reconhecer e chamar a polícia;
+// trocar de roupa (guarda-roupa de casa ou loja) ou cobrir o rosto faz a polícia perder seu rastro bem mais rápido.
+const Disfarce = {
+  t: 3, avisou: false,
+  sig(L) { L = L || S.look; return [L.top, L.topColor, L.hat, L.glasses].join('|'); },
+  marca() {
+    if (Police.quiet) return;
+    const novo = !S.proc || Game.t - S.proc.t > 300 || S.proc.sig !== this.sig();
+    S.proc = { sig: this.sig(), t: Game.t, desc: Fofoca.quem() };
+    if (novo) this.avisou = false;
+  },
+  viva() { return S.proc && Game.t - S.proc.t < 300; },
+  mudou() { return this.viva() && S.proc.sig !== this.sig(); },
+  update(dt) {
+    if (Game.mode !== 'play' || Interior.on || !this.viva()) return;
+    this.t -= dt; if (this.t > 0) return; this.t = 2;
+    const p = Game.player;
+    if (this.mudou()) {
+      if (Police.stars > 0 && !this.avisou) { this.avisou = true; UI.toast('Disfarce: a polícia procura outra roupa', 'good'); }
+      return;
+    }
+    if (!this.avisou && Police.stars === 0 && Game.t - S.proc.t > 6) { this.avisou = true; UI.toast('Testemunhas lembram da sua roupa. Troque de roupa!', 'bad'); }
+    if (Police.stars > 0 || !NPC.canCall() || Math.random() > .25) return;
+    const a = Game.actors.find(o => o.team === 'civ' && !o.dead && !o.car && o.ai.type === 'ped' && dist(o.x, o.z, p.x, p.z) < 9 && World.los(o.x, o.z, p.x, p.z));
+    if (!a) return;
+    NPC.say(a, `É ${S.proc.desc}! Foi ele!`, { force: true, pri: 2 });
+    NPC.mind(a).reportT = rand(1.4, 2.4);
+    UI.toast('Alguém te reconheceu pelas roupas!', 'bad');
   }
 };
 // ===== Dia e noite =====
@@ -11041,7 +11073,7 @@ const Main = {
     if (Game.mode !== 'play' || Interior.on) return;     // entrou numa loja: a rua para aqui
     if (Game.hitStop > 0) { Game.hitStop -= dt; dt *= .15; }
     else if (Rampas.lento()) dt *= .38;      // câmera lenta durante o salto
-    Pop.update(dt); updateAI(dt); NPC.update(dt); Bairro.update(dt); Bandidos.update(dt); Fofoca.update(dt); Vigia.update(dt);
+    Pop.update(dt); updateAI(dt); NPC.update(dt); Bairro.update(dt); Bandidos.update(dt); Fofoca.update(dt); Vigia.update(dt); Disfarce.update(dt);
     Barcos.update(dt); Heist.update(dt);
     for (const v of Game.vehicles) updateVehicle(v, dt);
     collideVehicles();
