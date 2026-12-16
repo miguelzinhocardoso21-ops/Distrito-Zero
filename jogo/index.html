@@ -6863,6 +6863,7 @@ const UI = {
     if (Scan.on && (Interior.on || p.dead)) Scan.fechar();
     if (Interior.on) return Interior.overlay(g, this);
     if (Scan.on) Scan.draw(g, this, cam);
+    Vigia.draw(g, this);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     let boss = null;
     for (const a of Game.actors) {
@@ -6963,6 +6964,7 @@ const UI = {
     for (const s of SPOTS) { const q = World.places[s.id]; out.push({ x: q.x, z: q.z, ch: s.ch, col: S.houses.includes(s.id) ? '#6dff8f' : s.col, label: s.label }); }
     if (!M) for (const d of Missions.available()) out.push({ x: d.at.x, z: d.at.z, ch: d.plan ? 'X' : d.legal ? 'E' : d.job ? '$' : '!', col: missionColor(d), label: d.title, big: !d.job && !d.side, edge: !d.job && !d.side });
     else { const t = M.step.target(M); if (t) out.push({ x: t.x, z: t.z, ch: '★', col: '#ffd21f', big: true, edge: true, label: 'Objetivo' }); for (const a of M.actors) if (!a.dead) out.push({ x: a.x, z: a.z, dot: '#ff4757' }); }
+    out.push(...Vigia.blips());
     for (const r of RAMPAS) out.push({ x: r.x, z: r.z, ch: '»', col: S.saltos && S.saltos[r.id] ? '#8d96a6' : '#ffffff', label: 'Rampa de salto' });
     if (Social.com && !Social.com.a.car) out.push({ x: Social.com.a.x, z: Social.com.a.z, dot: '#ff7ab8', r: 7 });
     const dog = Cachorro.d; if (dog && !dog.car) out.push({ x: dog.x, z: dog.z, dot: '#e0a04a', r: 6 });
@@ -10326,15 +10328,16 @@ const Bairro = {
     for (const r of this.vis) { const d = r.porta, e = Math.hypot(p.x - d.ox, p.z - d.oz); if (e < bd) { bd = e; best = r; } }
     if (!best) return null;
     const r = best, f = Rotina.fase(r)[0];
+    if (Vigia.ativa(r) && Vigia.noite()) return { label: `Invadir a casa do suspeito: ${r.nome}`, btn: 'INVADIR', fn: () => this.entrar(r, true) };
     if (f === 'casa') return { label: `Bater na porta: ${r.nome}`, btn: 'BATER', fn: () => { Sfx.play('ui'); UI.say(r.nome, pick(['Agora não, tô me arrumando!', 'Já vou! Volta mais tarde.', 'Quem é? Tô de saída!'])); } };
     const dorme = f === 'dorme';
     return { label: dorme ? `Entrar escondido: casa de ${r.nome}` : `Arrombar a porta: casa de ${r.nome}`, btn: dorme ? 'ENTRAR' : 'ARROMBAR', fn: () => this.entrar(r) };
   },
-  entrar(r) {
+  entrar(r, sus) {
     const d = r.porta, pal = PALETAS_CASA[r.id % PALETAS_CASA.length];
     Object.assign(INSIDE.moradia, { wall: pal[0], floor: [pal[1], pal[2]] });
     r.look = r.look || randomLook('civ');
-    Moradia.r = r; Moradia.f = Rotina.fase(r)[0];
+    Moradia.r = r; Moradia.f = sus ? 'suspeito' : Rotina.fase(r)[0];
     const id = 'res' + r.id;
     World.places[id] = { x: d.x, z: d.z, name: 'Casa de ' + r.nome, kind: 'moradia', out: [d.nx, d.nz], side: 1 };
     Interior.enter(id); delete World.places[id];
@@ -10371,17 +10374,33 @@ const Moradia = {
     stand(-2.5, D - 2.1, { type: 'loot', k: 'tv', name: 'TV da sala', verbo: 'Levar', ix: X - 2.5, iz: D - .9, ty: 2.1 });
     stand(-2.6, 8.2, { type: 'loot', k: 'joias', name: 'Caixa de joias', verbo: 'Pegar', ix: X - 2.6, iz: 9.3, ty: 1.9 });
     // o morador
-    const f = this.f; this.dorme = f === 'dorme'; this.acordado = false;
+    const f = this.f; this.dorme = f === 'dorme'; this.acordado = false; this.sus = f === 'suspeito'; this.sT = 0;
+    if (this.sus) {
+      const a = person(-2.5, 4.3, 0, r.look); a.sitting = true; a.y = .3; this.pessoa = a;
+      block(-hw + 1.6, 2.4, 1.2, .5, .6, '#3a3d46'); box(-hw + 1.6, .62, 2.4, 1.1, .08, .55, '#8d94a4'); box(-hw + 1.6, .1, 2.4, 1.1, .02, .55, '#b3202c');
+      stand(-hw + 3.0, 2.4, { type: 'loot', k: 'cofre', name: 'Cofre escondido', verbo: 'Abrir', ix: X - hw + 1.6, iz: 2.4, ty: 1.4 });
+      stand(-.3, 4.3, { type: 'loot', k: 'matar', name: r.nome, verbo: 'Eliminar', ix: X - 2.5, iz: 4.3, ty: 2.2 });
+    }
     if (this.dorme) { const a = person(-4.4, 8.1, 0, r.look); a.lying = true; a.y = .62; a.dormindo = true; this.pessoa = a; }
-    Interior.sellerName = 'Você'; Interior.seller = null; INSIDE.moradia.hi = [this.dorme ? `${r.nome} está dormindo. Faça silêncio.` : `A casa de ${r.nome} está vazia. Seja rápido.`];
+    Interior.sellerName = 'Você'; Interior.seller = null; INSIDE.moradia.hi = [this.sus ? 'O suspeito está na sala, de costas. Seja rápido e silencioso.' : this.dorme ? `${r.nome} está dormindo. Faça silêncio.` : `A casa de ${r.nome} está vazia. Seja rápido.`];
   },
   interacao(s) {
+    if (s.k === 'matar') return { label: `Eliminar: ${this.r.nome}`, btn: 'ATACAR', fn: () => this.matar() };
+    if (s.k === 'cofre' && this.sus) return { label: 'Cofre: elimine o suspeito primeiro', btn: 'OK', fn: () => { Sfx.play('deny'); UI.toast('Primeiro o suspeito', 'bad'); } };
     const r = this.r, jaHoje = S.saque && S.saque[r.id + s.k] === S.day;
     if (jaHoje || this.feito[s.k]) return { label: `${s.name}: já revirado`, btn: 'OK', fn: () => { Sfx.play('deny'); UI.toast('Já levou tudo daqui', 'bad'); } };
     return { label: `${s.verbo}: ${s.name}`, btn: 'PEGAR', fn: () => this.pegar(s) };
   },
+  matar() {
+    const p = Game.player, w = p.weapon;
+    if (!this.sus) return;
+    if (w === 'punho' || !WEAPONS[w].melee) { Sfx.play('deny'); UI.toast('Equipe uma arma branca (faca, katana ou taco)', 'bad'); return; }
+    const a = this.pessoa; if (a) { a.sitting = false; a.lying = true; a.y = .25; a.h = 0; }
+    this.sus = false; Sfx.play(WEAPONS[w].hit || 'punch'); Money.add(700); Vigia.feito();
+    UI.banner('SUSPEITO ELIMINADO', `+${fmt(700)}<br>Abra o cofre escondido e saia antes que alguém apareça.`, 'good');
+  },
   pegar(s) {
-    const R = { gaveta: [40, 200, .25], joias: [150, 600, .3], tv: [200, 500, .55] }[s.k], v = Math.round(rand(R[0], R[1]) / 5) * 5, r = this.r;
+    const R = { gaveta: [40, 200, .25], joias: [150, 600, .3], tv: [200, 500, .55], cofre: [400, 900, 0] }[s.k], v = Math.round(rand(R[0], R[1]) / 5) * 5, r = this.r;
     this.feito[s.k] = 1; (S.saque = S.saque || {})[r.id + s.k] = S.day;
     Money.add(v); Sfx.play('cash'); UI.toast(`Você levou ${fmt(v)}`, 'good'); Main.save();
     if (this.dorme && !this.acordado && Math.random() < R[2]) this.acordar();
@@ -10394,6 +10413,7 @@ const Moradia = {
   update(dt) {
     if (!this.r) return;
     if (this.acordado && this.alarme > 0) { this.alarme -= dt; if (this.alarme <= 0) { this.fim = true; this.pena = 22; } }
+    if (this.sus) { this.sT += dt; if (this.sT > 24) { this.sus = false; this.fim = true; this.pena = 25; UI.say(this.r.nome, 'Quem é você?! Polícia!', 3); } }
     if (this.pessoa && this.acordado) { const p = Game.player; this.pessoa.h = Math.atan2(p.x - this.pessoa.x, p.z - this.pessoa.z); }
   },
   reset() { this.fim = false; this.r = null; this.pessoa = null; this.acordado = false; this.alarme = 0; }
@@ -10610,6 +10630,48 @@ const Fofoca = {
     if (!a.papo || a.dead) return;
     const T = Game.t + (a.aseed || 0), fala = Game.t < (a.falaAte || 0), k = fala ? 1 : .25;
     Object.assign(p, { armR: -.7 - Math.sin(T * 5) * .28 * k, elbowR: 1.15 + Math.sin(T * 4.3) * .2 * k, armL: -.25, elbowL: .6, headX: Math.sin(T * 3) * .07 * k, headY: Math.sin(T * 1.7) * .12 });
+  }
+};
+// ===== Casa suspeita: vigie de dia, volte à noite =====
+// Um contato anônimo avisa sobre um morador perigoso. Você vigia a casa durante o dia, descobre as provas e à noite invade e acaba com ele (precisa de arma branca).
+const Vigia = {
+  t: 25, prog: 0,
+  ativa(r) { const v = S.vigia; return !!v && v.fase === 'noite' && v.rid === r.id; },
+  noite() { return S.time >= 20.5 || S.time < 5; },
+  casa() { const v = S.vigia; return v && Rotina.lista && Rotina.lista[v.rid]; },
+  update(dt) {
+    if (Game.mode !== 'play' || Interior.on || !Rotina.lista) return;
+    const v = S.vigia, p = Game.player;
+    if (v && (v.fase === 'vigiar' && v.dia !== S.day || S.day > v.dia + 2)) { S.vigia = null; return; }
+    if (!v || v.fase === 'feito') {
+      if (v && v.dia === S.day) return;
+      this.t -= dt; if (this.t > 0) return; this.t = 20;
+      if (S.time < 8 || S.time > 17 || Police.stars || Missions.cur) return;
+      for (let i = 0; i < 80; i++) {
+        const r = pick(Rotina.lista), d = Bairro.porta(r); if (!d) continue;
+        const e = dist(d.x, d.z, p.x, p.z); if (e < 90 || e > 380) continue;
+        S.vigia = { rid: r.id, fase: 'vigiar', prog: 0, dia: S.day, feitos: v ? v.feitos : 0 }; this.prog = 0;
+        UI.banner('CONTATO ANÔNIMO', `${r.nome} é suspeito de crimes graves.<br>Vigie a casa durante o dia (marcada no mapa) e volte à noite.`, 'good'); Sfx.play('ui'); Main.save(); return;
+      }
+      return;
+    }
+    if (v.fase !== 'vigiar') return;
+    const d = Rotina.lista[v.rid].porta;
+    if (!p.car && !p.dead && S.time >= 6 && S.time < 20 && dist(p.x, p.z, d.x, d.z) < 26) {
+      this.prog += dt / 40;
+      if (this.prog >= 1) {
+        v.fase = 'noite'; this.prog = 0; Sfx.play('win'); Main.save();
+        UI.banner('PROVAS ENCONTRADAS', `Seringas e ferramentas na garagem de ${Rotina.lista[v.rid].nome}.<br>Volte entre 20:30 e 5:00, com uma arma branca.`, 'good');
+      }
+    } else this.prog = Math.max(0, this.prog - dt / 80);
+  },
+  feito() { const v = S.vigia; if (v) { v.fase = 'feito'; v.feitos = (v.feitos || 0) + 1; v.dia = S.day; } Main.save(); },
+  blips() { const v = S.vigia, r = this.casa(); return v && r && r.porta && (v.fase === 'vigiar' || v.fase === 'noite') ? [{ x: r.porta.x, z: r.porta.z, ch: '?', col: '#b66bff', big: true, label: v.fase === 'vigiar' ? 'Casa suspeita (vigie de dia)' : 'Casa suspeita (volte à noite)' }] : []; },
+  draw(g, ui) {
+    const v = S.vigia; if (!v || v.fase !== 'vigiar' || this.prog <= 0) return;
+    const w = 220, x = (ui.W - w) / 2, y = 120; g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(10,12,18,.8)'; g.fillRect(x - 8, y - 20, w + 16, 46); g.font = '800 17px "Barlow Condensed",sans-serif'; g.fillStyle = '#d8b4ff'; g.fillText('VIGIANDO A CASA... ' + Math.round(this.prog * 100) + '%', ui.W / 2, y - 6);
+    g.fillStyle = '#ffffff22'; g.fillRect(x, y + 8, w, 8); g.fillStyle = '#b66bff'; g.fillRect(x, y + 8, w * clamp(this.prog, 0, 1), 8); g.restore();
   }
 };
 // ===== Dia e noite =====
@@ -10979,7 +11041,7 @@ const Main = {
     if (Game.mode !== 'play' || Interior.on) return;     // entrou numa loja: a rua para aqui
     if (Game.hitStop > 0) { Game.hitStop -= dt; dt *= .15; }
     else if (Rampas.lento()) dt *= .38;      // câmera lenta durante o salto
-    Pop.update(dt); updateAI(dt); NPC.update(dt); Bairro.update(dt); Bandidos.update(dt); Fofoca.update(dt);
+    Pop.update(dt); updateAI(dt); NPC.update(dt); Bairro.update(dt); Bandidos.update(dt); Fofoca.update(dt); Vigia.update(dt);
     Barcos.update(dt); Heist.update(dt);
     for (const v of Game.vehicles) updateVehicle(v, dt);
     collideVehicles();
