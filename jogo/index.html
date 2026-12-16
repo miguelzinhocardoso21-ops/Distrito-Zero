@@ -4030,6 +4030,8 @@ function shot(muzzle, aim, errYaw, errPitch, w, shooter) {
     const head = headHit(aim, d, hit, w);
     // na cabeça: derruba na hora (chefões aguentam, mas levam o triplo)
     let dmg = w.dmg * fall;
+    const perna = !head && !hit.perna && !hit.heavy && !hit.dead && r.y < hit.y + .95 * hit.scale && hit !== Game.player && !w.pellets;
+    if (perna) { Perna.quebrar(hit, shooter, dmg); return; }
     if (head) dmg = Math.ceil(hit.heavy ? dmg * 3 : Math.max(dmg * 3, hit.hp));
     damageActor(hit, dmg, shooter, { type: 'bullet', dx, dz, head: !!head, knock: w.pellets && r.t < 5, force: 7, at: head || r, bk: w.pellets ? .45 : 1 });
   }
@@ -6887,7 +6889,6 @@ const UI = {
       const show = a.hostile || a.hp < a.maxHp;
       if (!show || dist(a.x, a.z, p.x, p.z) > 38) continue;
       const s = this.project(a.x, a.y + 2.7 * a.scale, a.z); if (!s || !World.los(cam.x, cam.z, a.x, a.z) && cam.y < 6) continue;
-      if (!a.heavy) { g.fillStyle = 'rgba(10,12,16,.75)'; g.fillRect(s.x - 21, s.y - 3, 42, 6); g.fillStyle = a.team === 'cop' ? '#4aa3ff' : '#ff4757'; g.fillRect(s.x - 20, s.y - 2, 40 * clamp(a.hp / a.maxHp, 0, 1), 4); }
       if (a.windup > 0) { g.font = '900 24px Bungee, Impact, sans-serif'; g.lineWidth = 5; g.strokeStyle = '#14080a'; g.fillStyle = (Game.t * 12 | 0) % 2 ? '#ffd21f' : '#ff4757'; g.strokeText('!', s.x, s.y - 18); g.fillText('!', s.x, s.y - 18); }
     }
     if (boss) {
@@ -10809,6 +10810,7 @@ const Realismo = {
   update(dt) {
     if (Game.mode !== 'play' && Game.mode !== 'pause') return;
     for (const p of this.poca) p.r = Math.min(p.max, p.r + dt * .12);
+    Perna.update();
     this.tickFilme();
     this.t -= dt; if (this.t > 0) return; this.t = .7;
     for (const a of Game.actors) {
@@ -10920,6 +10922,21 @@ Object.assign(Realismo, {
   }
 });
 function dt0() { return 1 / 60; }
+
+// tiro na perna: a perna quebra, a pessoa cai, não consegue andar, mas sobrevive (até levar outro tiro em outro lugar)
+const Perna = {
+  quebrar(a, by, dmg) {
+    const nova = !a.perna;
+    a.perna = true; a.hitT = Game.t;
+    damageActor(a, Math.min(dmg * .45, Math.max(0, a.hp - 6)), by, { type: 'bullet', dx: 0, dz: 0, force: 2, bk: .3 });
+    if (a.dead) return;
+    a.lying = true; a.down = Math.max(a.down || 0, 3); a.vx = a.vz = 0; a.mission = a.mission || false;
+    if (nova) { Sfx.play('hurt', .8); NPC.say(a, ['Minha perna! Quebraram minha perna!', 'Aaaah! Não consigo me mexer!', 'Socorro, minha perna!'], { force: true, pri: 2 }); if (by === Game.player) { Police.crime(a.team === 'cop' ? 'copHit' : 'hitCiv', a.x, a.z, 1); } }
+  },
+  update() {
+    for (const a of Game.actors) if (a.perna && !a.dead) { a.lying = true; a.down = Math.max(a.down || 0, 1); a.vx = a.vz = 0; a.moving = 0; if (Game.t > (a.gemeT || 0)) { a.gemeT = Game.t + rand(4, 8); NPC.say(a, ['Ai... minha perna...', 'Alguém me ajuda!', '*geme de dor*'], { pri: 1 }); } }
+  }
+};
 // ===== Roupas e rostos mais detalhados =====
 // variar(): sorteia estilos de camisa, calça, calçado e acessórios. As funções desenham os detalhes (só de perto).
 const Roupa = {
