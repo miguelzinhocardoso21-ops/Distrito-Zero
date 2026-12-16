@@ -1757,7 +1757,7 @@ const HAIRCOL = ['#1a1410', '#4a2f1d', '#8a5a2b', '#d9b45a', '#b5452a', '#9a9a9a
 const CLOTHCOL = ['#22262e', '#f0f0ec', '#b3262d', '#1f4f9c', '#2f7a4a', '#d9a420', '#6b3a8f', '#d8663a', '#5a6470', '#7a5a3a'];
 const HAIRS = [['careca', 'Careca'], ['curto', 'Curto'], ['topete', 'Topete'], ['moicano', 'Moicano'], ['longo', 'Longo'], ['coque', 'Coque'], ['black', 'Black power']];
 const BEARDS = [['nenhuma', 'Sem barba'], ['barba', 'Barba cheia'], ['cavanhaque', 'Cavanhaque']];
-const TOPS = [['camiseta', 'Camiseta', 0], ['regata', 'Regata', 80], ['moletom', 'Moletom', 300], ['jaqueta', 'Jaqueta de couro', 450], ['colete', 'Colete tático', 600], ['terno', 'Terno', 1500]];
+const TOPS = [['camiseta', 'Camiseta', 0], ['regata', 'Regata', 80], ['moletom', 'Moletom', 300], ['jaqueta', 'Jaqueta de couro', 450], ['colete', 'Colete tático', 600], ['terno', 'Terno', 1500], ['listrada', 'Camisa listrada', 200], ['xadrez', 'Camisa xadrez', 220], ['social', 'Camisa social', 700], ['polo', 'Polo', 350], ['time', 'Camisa de time', 450], ['floral', 'Camisa floral', 350], ['tropical', 'Camisa tropical', 400], ['caveira', 'Camiseta caveira', 250], ['tiedye', 'Tie-dye', 300], ['onca', 'Estampa de onça', 500], ['grafite', 'Camiseta grafite', 280]];
 const HATS = [['nenhum', 'Sem chapéu', 0], ['bone', 'Boné', 1500], ['gorro', 'Gorro', 1200], ['chapeu', 'Chapéu', 2800], ['ninja', 'Touca ninja', 6000]];
 const GLASSES = [['nenhum', 'Sem óculos', 0], ['escuros', 'Óculos escuros', 2000]];
 
@@ -3815,7 +3815,7 @@ const Combat = {
     const p = Game.player; let i = WORDER.indexOf(p.weapon);
     for (let k = 0; k < WORDER.length; k++) { i = (i + d + WORDER.length) % WORDER.length; if (this.has(WORDER[i]) && !(p.car && WEAPONS[WORDER[i]].melee)) { this.select(WORDER[i]); return; } }
   },
-  select(w) { const p = Game.player; if (Serial.on && !Serial.armaOk(w)) { UI.toast('Código: só arma branca', 'bad'); return; } if (!p.arsenal[w] || p.weapon === w) return; p.weapon = w; p.reloadT = 0; p.rlEv = null; p.cool = Math.max(p.cool, .3); p.atk = 0; Sfx.play('ui'); },
+  select(w) { const p = Game.player; if (Serial.on && !Serial.armaOk(w)) { UI.toast('Código: só arma branca', 'bad'); return; } if (!p.arsenal[w] || p.weapon === w) return; if (p.car && Mala.longa(w) && !WEAPONS[w].melee) { UI.toast('Armas longas vão na mala do carro', 'bad'); return; } p.weapon = w; p.reloadT = 0; p.rlEv = null; p.cool = Math.max(p.cool, .3); p.atk = 0; Sfx.play('ui'); },
   reload() {
     const p = Game.player, w = WEAPONS[p.weapon]; if (w.melee || w.thrown || p.reloadT > 0) return;
     const a = p.ammo[p.weapon]; if (!a || a.mag >= w.mag || a.res <= 0) return;
@@ -6522,7 +6522,7 @@ ${own ? '' : `<h3>Cor</h3>${swatches('paintc', 'c', CARCOL, s.v.color)}`}
       if (s.type === 'weapon' || s.type === 'vest') this.drawGun(s, on);
       else if (s.type === 'eat') this.drawFood(s, on);
     }
-    if (Game.mode === 'play' && !Casa.act && !Academia.ses) for (const s of this.stands) {
+    if (Game.mode === 'play' && !Casa.act && !Academia.ses && !this.cfg.house && this.kind !== 'moradia') for (const s of this.stands) {
       const on = s === this.active;
       G.reset(); G.t(s.circle ? s.ix : s.x, .04, s.z);
       G.disc(0, 0, 0, s.circle ? s.r - 1 : on ? .75 + Math.sin(T * 6) * .06 : .45, hex(this.cfg.trim), on ? .42 : s.circle ? 0 : .22, true);
@@ -6558,7 +6558,7 @@ ${own ? '' : `<h3>Cor</h3>${swatches('paintc', 'c', CARCOL, s.v.color)}`}
     const p = Game.player;
     g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const s of this.stands) {
-      const on = s === this.active; if (!on && dist(p.x, p.z, s.x, s.z) > 5.5) continue;
+      const on = s === this.active; if (this.cfg.house || this.kind === 'moradia') continue; if (!on && dist(p.x, p.z, s.x, s.z) > 5.5) continue;
       const q = ui.project(s.ix, s.ty, s.iz); if (!q) continue;
       let name = s.name, price = '';
       if (s.type === 'car') { name = VEHICLES[s.k].name; price = S.garage.some(c => c.type === s.k) ? 'seu' : fmt(VEHICLES[s.k].price); }
@@ -6566,7 +6566,7 @@ ${own ? '' : `<h3>Cor</h3>${swatches('paintc', 'c', CARCOL, s.v.color)}`}
       if (!on && (s.type === 'weapon' || s.type === 'vest' || s.type === 'eat')) name = '';
       ui.tag(g, q, name && price ? `${name} · ${price}` : name || price, on ? '#ffd21f' : this.cfg.trim);
     }
-    const d = ui.project(this.X, .9, .5); if (d && p.z < 4.5) ui.tag(g, d, 'SAÍDA', '#6dff8f');
+    const d = ui.project(this.X, .9, .5); if (d && p.z < 4.5 && !this.cfg.house && this.kind !== 'moradia') ui.tag(g, d, 'SAÍDA', '#6dff8f');
   }
 };
 
@@ -6592,6 +6592,7 @@ const Casa = {
       else box(side * (hw - .015), y - .1, a, .02, h + .2, w + .2, '#f4efe6');
       this.windows.push({ side, a, y, w, h });
     };
+    Decor.colocar({ box, block, mb, C, X, D, hw }, { home: 3, apto: 5, cob: 6, casa: 4 }[id] || 1, { canto: { home: 4, apto: 0, cob: 2, casa: 1 }[id], cx: -hw + 3.6, cz: 1.4 });
     const bx = -hw + 1.5;
     // cama com criado-mudo e abajur
     block(bx, D - 1.75, 2.4, .42, 3.4, '#6b4a30'); box(bx, .42, D - 1.75, 2.3, .22, 3.3, '#f4f2ee');
@@ -10350,7 +10351,7 @@ const Bairro = {
   },
   entrar(r, sus) {
     const d = r.porta, pal = PALETAS_CASA[r.id % PALETAS_CASA.length];
-    Object.assign(INSIDE.moradia, { wall: pal[0], floor: [pal[1], pal[2]] });
+    Object.assign(INSIDE.moradia, { wall: pal[0], floor: [pal[1], pal[2]], w: 12 + (r.id >> 2) % 3, d: 10 + r.id % 3, trim: ['#ffb070', '#7fd8c0', '#ff8fa8', '#9fb8ff', '#e8d070'][r.id % 5] });
     r.look = r.look || randomLook('civ');
     Moradia.r = r; Moradia.f = sus ? 'suspeito' : Rotina.fase(r)[0];
     const id = 'res' + r.id;
@@ -10363,7 +10364,11 @@ const Bairro = {
 const Moradia = {
   r: null, f: '', feito: {}, dorme: false, acordado: false, alarme: 0, fim: false, pena: 0, pessoa: null,
   build(t) {
-    const { box, solid, block, stand, person, plant, C, D, hw, mb, X } = t, r = this.r;
+    const { box: box0, solid: solid0, block: block0, stand: stand0, person: person0, plant: plant0, C, D, hw, mb: mb0, X } = t, r = this.r, M = r.id % 2 ? -1 : 1;
+    const box = (x, y, z, sx, sy, sz, c, e) => box0(M * x, y, z, sx, sy, sz, c, e), solid = (x, z, a, b) => solid0(M * x, z, a, b), block = (x, z, a, b, c, d) => block0(M * x, z, a, b, c, d), plant = (x, z) => plant0(M * x, z);
+    const stand = (x, z, o) => stand0(M * x, z, M < 0 && o.ix !== undefined ? Object.assign({}, o, { ix: 2 * X - o.ix }) : o), person = (x, z, h, l) => person0(M * x, z, M < 0 ? -h : h, l);
+    const mb = { flat: (x0, z0, x1, z1, y, col, e) => M < 0 ? mb0.flat(2 * X - x1, z0, 2 * X - x0, z1, y, col, e) : mb0.flat(x0, z0, x1, z1, y, col, e) };
+    Object.defineProperty(mb, 'wall', { get() { return mb0.wall.bind(mb0); } });
     this.feito = {}; this.alarme = 0; this.fim = false; this.pessoa = null;
     const reta = (x, z, sx, sz, col) => mb.flat(X + x - sx / 2, z - sz / 2, X + x + sx / 2, z + sz / 2, .013, C(col));
     const cor = ['#7a4a8a', '#3d6b8f', '#a23a3a', '#2f7a58', '#c9892f'][r.id % 5], cor2 = ['#e0c9a6', '#9fc4d8', '#d8b4a0', '#cfd8b6'][r.id % 4];
@@ -10383,6 +10388,7 @@ const Moradia = {
     for (const z of [3, 7]) { box(hw - .04, 1.5, z, .06, 1.2, 1.5, '#bfe3f0', .7); box(hw - .08, 1.5, z, .04, 1.4, .1, '#ffffff'); box(-hw + .04, 1.5, z, .06, 1.2, 1.5, '#bfe3f0', .7); }
     box(.5, 1.9, D - .06, 1.0, .7, .04, '#e8d5a8'); box(.5, 2.0, D - .09, .8, .5, .03, ['#d6451f', '#3d6b8f', '#4fb04c'][r.id % 3]);      // quadro
     plant(hw - .7, 8.8); plant(-hw + .6, 1.2);
+    Decor.colocar({ box: box0, block: block0, mb: mb0, C, X, D, hw }, r.id, { M, plant: plant0, canto: (r.id * 7 + (r.id >> 3)) % 7, cx: 2.7, cz: 1.5 });
     // cômoda com gaveta
     block(2.6, D - .7, 2.2, .9, .7, '#8a6446'); box(2.6, .9, D - .7, 2.3, .05, .8, '#6b4a30'); for (const dx of [-.55, .55]) box(2.6 + dx, .55, D - 1.07, .8, .22, .03, '#5a4030');
     stand(2.6, D - 2.0, { type: 'loot', k: 'gaveta', name: 'Gaveta da cômoda', verbo: 'Revirar', ix: X + 2.6, iz: D - .7, ty: 1.9 });
@@ -10900,7 +10906,7 @@ function dt0() { return 1 / 60; }
 // ===== Roupas e rostos mais detalhados =====
 // variar(): sorteia estilos de camisa, calça, calçado e acessórios. As funções desenham os detalhes (só de perto).
 const Roupa = {
-  TOPS: ['social', 'polo', 'listrada', 'xadrez', 'time', 'camiseta', 'regata'],
+  TOPS: ['social', 'polo', 'listrada', 'xadrez', 'time', 'floral', 'tropical', 'caveira', 'tiedye', 'onca', 'grafite', 'camiseta', 'regata'],
   variar(l, kind) {
     if (kind === 'civ' || kind === 'gang') {
       if (kind === 'civ' && Math.random() < .5) l.top = pick(this.TOPS);
@@ -10936,6 +10942,13 @@ const Roupa = {
     if (st === 'polo') { G.cube(0, 1.78, .02, .34, .08, .3, lt, em); G.cube(0, 1.62, .212, .07, .2, .01, dk, em); G.cube(0, 1.66, .222, .03, .03, .01, c('#f4f4f0'), em); }
     if (st === 'listrada') for (let k = 0; k < 4; k++) G.cube(0, 1.34 + k * .14, 0, .775 * slim, .05, .425, dk, em);
     if (st === 'xadrez') { for (let k = 0; k < 4; k++) G.cube(0, 1.34 + k * .14, 0, .775 * slim, .035, .43, dk, em); for (let k = -2; k <= 2; k++) G.cube(k * .14 * slim, 1.52, 0, .035, .43, .43, dk, em); }
+    const R = (x, y, w, h, col, e) => G.cube(x, y, .214, w, h, .012, c(col), e || em);
+    if (st === 'floral') for (let i = -1; i <= 1; i++) for (let j = 0; j < 3; j++) { const x = i * .24 * slim + (j % 2 ? .1 : 0), y = 1.34 + j * .17; R(x, y, .11, .11, '#ff7aa8'); R(x, y, .045, .045, '#ffd24a'); R(x + .09, y - .06, .06, .04, '#3aa455'); }
+    if (st === 'tropical') { for (let j = 0; j < 4; j++) { R(-.2 + (j % 2) * .22, 1.3 + j * .13, .24, .05, '#2f9d55'); R(.1 - (j % 2) * .2, 1.36 + j * .13, .18, .05, '#1f7a3f'); } R(.22, 1.66, .1, .1, '#ffb020'); R(-.24, 1.32, .08, .08, '#ff6a3d'); }
+    if (st === 'caveira') { R(0, 1.55, .26, .22, '#f4f4f0'); R(-.06, 1.57, .06, .07, '#111'); R(.06, 1.57, .06, .07, '#111'); R(0, 1.49, .03, .04, '#111'); R(0, 1.43, .16, .05, '#f4f4f0'); for (const x of [-.04, 0, .04]) R(x, 1.43, .012, .05, '#111'); G.cube(0, 1.5, -.214, .3, .3, .012, c('#f4f4f0'), em); }
+    if (st === 'tiedye') { R(0, 1.5, .62 * slim, .4, '#ff4fa3'); R(0, 1.5, .44 * slim, .28, '#37d3ff'); R(0, 1.5, .26 * slim, .16, '#ffe14a'); R(0, 1.5, .1, .07, '#7a3cff'); }
+    if (st === 'onca') { R(0, 1.52, .74 * slim, .4, '#d98a2b'); for (const [x, y] of [[-.24, 1.65], [-.1, 1.4], [.06, 1.62], [.2, 1.45], [.26, 1.68], [-.28, 1.45], [0, 1.5]]) { R(x, y, .09, .08, '#3a2412'); R(x, y, .04, .035, '#d98a2b'); } }
+    if (st === 'grafite') { R(-.15, 1.58, .3, .12, '#35ffb0'); R(.12, 1.5, .26, .1, '#ff3fa0'); R(-.05, 1.4, .34, .08, '#ffe14a'); R(.2, 1.32, .12, .1, '#37d3ff'); }
     if (st === 'time') { G.cube(0, 1.52, 0, .775 * slim, .08, .43, c('#f4f4f0'), em); G.cube(0, 1.46, -.215, .24, .26, .012, c('#f4f4f0'), em); G.cube(0, 1.46, -.222, .1, .2, .012, dk, em); G.cube(.2, 1.62, .212, .1, .1, .01, lt, em); }
   },
   acessorios(L, c, em, skin) {
@@ -11027,6 +11040,81 @@ const Despacho = {
     } else if (!Police.seen && this.visto) { this.visto = false; if (this.cd <= 0) { this.cd = 14; UI.toast('📻 Central: suspeito perdido de vista. Façam a busca na área.', 'good'); } }
   },
   blip() { return Police.stars && !Police.seen && Police.lx !== undefined ? [{ x: Police.lx, z: Police.lz, dot: '#ff3b4e55', r: 28 }] : []; }
+};
+// ===== Gasolina e porta-malas =====
+const Fuel = {
+  chip: null,
+  init() {
+    const e = this.chip = document.createElement('div'); e.id = 'gaschip';
+    e.style.cssText = 'position:absolute;top:calc(var(--maptop,12px) + 42px);left:50%;transform:translateX(-50%);z-index:5;display:none;padding:4px 12px;border-radius:14px;background:rgba(10,12,18,.72);color:#fff;font:800 14px var(--ui,sans-serif);pointer-events:none';
+    (document.getElementById('hud') || document.body).appendChild(e);
+  },
+  tanque(v) { if (v.gas === undefined) v.gas = v.spec.bike ? rand(40, 90) : rand(45, 100); return v.gas; },
+  ok(v) { return !v || v.spec.boat || this.tanque(v) > 0; },
+  update(dt) {
+    const p = Game.player, v = p && p.car, e = this.chip;
+    if (!v || Game.mode !== 'play' || v.spec.boat) { if (e) e.style.display = 'none'; return; }
+    this.tanque(v);
+    v.gas = Math.max(0, v.gas - (Math.abs(v.speed) * .011 + .004) * dt * (v.boost ? 2.2 : 1));
+    if (v.gas <= 0 && !v.semGas) { v.semGas = true; v.boost = false; UI.banner('SEM GASOLINA', 'O motor morreu. Ande até um posto ou chame um táxi pelo celular.', 'bad', 4); Sfx.play('fail'); }
+    if (v.gas > 0) v.semGas = false;
+    if (v.gas <= 15 && v.gas > 0 && !v.avisoGas) { v.avisoGas = true; UI.toast('⛽ Combustível acabando! Procure um posto.', 'bad'); }
+    if (v.gas > 25) v.avisoGas = false;
+    if (e) { e.style.display = 'block'; const g = Math.round(v.gas); e.textContent = `⛽ ${g}%`; e.style.color = g <= 15 ? '#ff6b6b' : '#fff'; }
+  },
+  interacao() {
+    const p = Game.player, v = p.car, q = World.places.posto; if (!v || v.spec.boat || !q || dist(v.x, v.z, q.x, q.z) > 24) return null;
+    const falta = 100 - this.tanque(v); if (falta < 5) return null;
+    const custo = Math.max(5, Math.round(falta * .55));
+    return { label: `Abastecer o tanque (${fmt(custo)})`, btn: 'ABASTECER', fn: () => { if (Money.spend(custo)) { v.gas = 100; v.semGas = false; Sfx.play('cash'); UI.toast('Tanque cheio!', 'good'); } else { Sfx.play('deny'); UI.toast('Dinheiro insuficiente', 'bad'); } } };
+  }
+};
+
+const Mala = {
+  LONGAS: ['ak', 'sniper', 'escopeta', 'dupla', 'fuzil', 'katana', 'taco'],
+  longa(w) { return this.LONGAS.includes(w); },
+  carro() {
+    const p = Game.player; if (p.car) return null; let best = null, bd = 3.6;
+    for (const v of Game.vehicles) { if (v.wreck || v.spec.bike || v.spec.boat) continue; const q = carPoint(v, 0, -(v.spec.len || 4) / 2 - .6), d = dist(p.x, p.z, q.x, q.z); if (d < bd) { bd = d; best = v; } }
+    return best;
+  },
+  update() {
+    const p = Game.player; if (!p || !p.car || Game.mode !== 'play') return;
+    if (this.longa(p.weapon) && !WEAPONS[p.weapon].melee) { p.weapon = p.arsenal.pistola ? 'pistola' : 'punho'; UI.toast('Armas longas vão na mala do carro', 'bad'); }
+  },
+  interacao() {
+    const v = this.carro(), p = Game.player; if (!v) return null;
+    const minhas = this.LONGAS.filter(w => p.arsenal[w] && (WEAPONS[w].melee || p.ammo[w] && p.ammo[w].mag + p.ammo[w].res > 0)), mala = v.mala || {};
+    if (minhas.length) return { label: `Guardar na mala (${minhas.length} arma${minhas.length > 1 ? 's' : ''} longa${minhas.length > 1 ? 's' : ''})`, btn: 'GUARDAR', fn: () => { v.mala = v.mala || {}; for (const w of minhas) { v.mala[w] = { ammo: p.ammo[w] ? { mag: p.ammo[w].mag, res: p.ammo[w].res } : null }; delete p.arsenal[w]; if (p.ammo[w]) p.ammo[w] = { mag: 0, res: 0 }; if (p.weapon === w) p.weapon = 'punho'; } Sfx.play('ui'); UI.toast('Guardado na mala', 'good'); } };
+    const ks = Object.keys(mala); if (!ks.length) return { label: 'Abrir a mala (vazia)', btn: 'OK', fn: () => { Sfx.play('ui'); UI.toast('A mala está vazia. Guarde armas longas aqui antes de dirigir.'); } };
+    return { label: `Pegar da mala (${ks.length})`, btn: 'PEGAR', fn: () => { for (const w of ks) { Combat.give(w, 0); if (mala[w].ammo) { p.ammo[w] = mala[w].ammo; } } v.mala = {}; Sfx.play('pickup'); UI.toast('Armas pegas da mala', 'good'); } };
+  }
+};
+// ===== Decoração das casas: objetos que não são interativos, só deixam o lugar com cara de casa =====
+const Decor = {
+  // t = ajudantes do interior; seed varia por casa; livre = false numa casa onde já tem muita coisa
+  colocar(t, seed, o = {}) {
+    const { box, block, mb, C, X, D, hw } = t, M = o.M || 1, h = (n, m) => ((seed * 2654435761 + n * 40503) >>> 0) % m;
+    const E = (x, y, z, sx, sy, sz, col, em) => box(M * x, y, z, sx, sy, sz, col, em), B = (x, z, sx, sy, sz, col) => block(M * x, z, sx, sy, sz, col);
+    // tapete na entrada + sapateira
+    mb.flat(X + M * -.0 - .8, 1.3, X + .8, 2.1, .018, C(['#7a3c3c', '#3c5a7a', '#4a6b45', '#6b5a3c'][h(1, 4)]));
+    B(-hw + .6 * 0 + 1.2, .5, 1.1, .35, .5, '#6b4a30'); E(-hw + 1.2, .5, .5, .9, .05, .3, '#4a321f');
+    // relógio e quadros
+    E(hw - .05, 2.6, D / 2, .05, .6, .6, '#f4efe6'); E(hw - .08, 2.88, D / 2, .03, .22, .03, '#222'); E(hw - .08, 2.88, D / 2, .03, .03, .16, '#222');
+    for (let i = 0; i < 2; i++) { const cx = [-hw + .05, hw - .05][i]; E(cx, 2.0, 1.4 + h(2 + i, 3) * .3 + (i ? 7 : 2.4) * 0, .04, .7, .55, '#3a2a1c'); E(cx + (i ? -.02 : .02), 2.05, 1.4 + h(2 + i, 3) * .3, .03, .58, .43, ['#e86a4a', '#3d9bd6', '#f2c744', '#8fd694'][h(4 + i, 4)]); }
+    // cantinho (muda de casa pra casa)
+    const v = o.canto !== undefined ? o.canto : h(9, 7), x = o.cx !== undefined ? o.cx : 2.6, z = o.cz !== undefined ? o.cz : 1.6;
+    if (v === 0) { B(x, z, 1.8, .45, .9, '#7a5a3a'); E(x, 1.3, z, 1.6, .02, .3, '#7a5a3a'); for (let k = 0; k < 6; k++) E(x - .6 + k * .24, 1.0, z, .14, .3 + (k % 3) * .06, .22, ['#c0392b', '#2e86c1', '#27ae60', '#f1c40f'][k % 4]); }       // estante com livros
+    if (v === 1) { B(x, z, 1.5, .5, .75, '#2b2f3a'); E(x, 1.25, z, 1.3, .02, .4, '#1a1d24'); E(x, 1.26, z, 1.2, .52, .06, '#15324b'); E(x, 1.26, z - .02, 1.1, .45, .03, '#3ec3ff', 1); }       // aquário
+    if (v === 2) { B(x, z, 1.6, 1.0, .35, '#3b3b44'); E(x, .85, z, 1.4, .04, .9, '#d9d9d9'); E(x, .9, z - .35, 1.2, .2, .2, '#111'); for (let k = 0; k < 11; k++) E(x - .55 + k * .11, .87, z + .1, .07, .03, .45, k % 3 === 1 ? '#111' : '#f8f8f4'); }       // teclado
+    if (v === 3) { B(x, z, 1.4, 1.5, 1.0, '#2e3238'); E(x, .5, z, 1.3, .08, .8, '#1c1e22'); E(x, 1.1, z - .35, .06, .7, .06, '#555'); }       // esteira
+    if (v === 4) { B(x, z, 1.5, .8, .75, '#8a6446'); E(x, .95, z - .1, .55, .38, .05, '#15181e'); E(x, .95, z - .13, .5, .32, .02, '#4a8fd0', 1.2); E(x, .8, z + .2, .5, .03, .2, '#222'); B(x + .2, z + .85, .55, .5, .55, '#2a2d34'); }       // escrivaninha e computador
+    if (v === 5) { E(x, .28, z, 1.3, .05, .9, '#e6c9a0'); E(x + .3, .06, z, .45, .22, .45, '#d85c4a'); E(x - .2, .06, z + .1, .35, .22, .3, '#4a8fd0'); E(x, .06, z - .25, .22, .3, .22, '#f2c744'); }       // cantinho de brinquedos
+    if (v === 6) { E(x, .0, z, .08, 1.6, .08, '#c9a24a'); E(x, 1.6, z, .5, .35, .5, '#fff0c0', 1); B(x - .8, z, .9, .6, .55, '#5a3d2a'); E(x - .8, .6, z, .7, .1, .5, '#d94b4b'); }       // poltrona e abajur de pé
+    // luminária de chão e vaso extra
+    if (h(5, 2)) { E(-1.2, 0, D - .7, .07, 1.7, .07, '#2a2a30'); E(-1.2, 1.7, D - .7, .42, .32, .42, '#fff0c0', 1); }
+    if (o.plant) { o.plant(M * (hw - .7), 1.0); if (h(6, 2)) o.plant(M * -(hw - .6), D - 1.0); }
+  }
 };
 // ===== Dia e noite =====
 const Env = { night: 0, sunDir: new Float32Array(3), skySun: new Float32Array(3), sun: [1, 1, 1], amb: [1, 1, 1], ground: [.4, .3, .3], fog: [.9, .7, .8], zenith: [.4, .6, .9], glow: [1, .6, .5], far: 420 };
@@ -11145,7 +11233,7 @@ const Main = {
   init() {
     this.canvas = $('gl');
     if (!R.init(this.canvas)) { $('screen').hidden = false; $('screen').className = 'center'; $('screen').innerHTML = '<div class="card small"><h2>Sem suporte a 3D</h2><p>Este navegador não conseguiu iniciar o WebGL. Tente abrir em outro navegador ou aparelho.</p></div>'; return; }
-    buildCity(); Missions.init(); Vida.init(); UI.init(); Phone.init(); Radio.init(); Scan.init(); Golpe.init(); Tune.init(); Social.init(); Rampas.init(); Wheel.init(); Interior.init(); Face.init(); UI.initScreens(); Input.init(this.canvas);
+    buildCity(); Missions.init(); Vida.init(); UI.init(); Phone.init(); Radio.init(); Fuel.init(); Scan.init(); Golpe.init(); Tune.init(); Social.init(); Rampas.init(); Wheel.init(); Interior.init(); Face.init(); UI.initScreens(); Input.init(this.canvas);
     Input.setTouch(matchMedia('(pointer: coarse)').matches);
     addEventListener('resize', () => this.resize()); this.resize();
     document.addEventListener('visibilitychange', () => { if (document.hidden) { Input.reset(); if (Game.mode === 'play') { this.save(); UI.pause(); } Sfx.quiet(); } });
@@ -11265,7 +11353,7 @@ const Main = {
       const forSale = prop && s.id !== 'home' && !S.houses.includes(s.id);
       return { label: forSale ? `Ver imóvel: ${q.name}` : `Entrar: ${q.name}`, btn: 'ENTRAR', fn: () => forSale ? UI.property(s.id) : Interior.has(s.id) ? Interior.enter(s.id) : UI.openShop(s.id) };
     }
-    const ch = Provas.interacao(); if (ch) return ch;
+    const ch = Provas.interacao() || Fuel.interacao() || Mala.interacao(); if (ch) return ch;
     const cs = Bairro.interacao(); if (cs) return cs;
     const r = NPC.robTarget();
     if (r) return { label: `Assaltar ${NPC.mind(r).talks ? NPC.mind(r).name : 'esta pessoa'}`, btn: 'ASSALTAR', fn: () => NPC.rob(r) };
@@ -11365,7 +11453,7 @@ const Main = {
     const firing = Input.attack || H.Attack || K.KeyJ || Input.btn.attack || H.T_attack;
     if (p.car) {
       const v = p.car;
-      const go = p.seq ? 0 : 1;                  // ainda entrando: o carro espera
+      const go = p.seq || !Fuel.ok(v) ? 0 : 1;                  // ainda entrando: o carro espera
       v.throttle = clamp(mv.y * 1.35, -1, 1) * go; v.steer = clamp(mv.x * 1.15 + Bebado.balanco(), -1, 1); v.hand = !!(K.Space || Input.btn.dodge);
       v.boost = !!(go && (K.ShiftLeft || K.ShiftRight || Input.btn.nitro));
       if (H.KeyH) { Sfx.play('horn'); NPC.horn(); }
@@ -11400,7 +11488,7 @@ const Main = {
     if (Game.mode !== 'play' || Interior.on) return;     // entrou numa loja: a rua para aqui
     if (Game.hitStop > 0) { Game.hitStop -= dt; dt *= .15; }
     else if (Rampas.lento()) dt *= .38;      // câmera lenta durante o salto
-    Pop.update(dt); updateAI(dt); NPC.update(dt); Bairro.update(dt); Bandidos.update(dt); Fofoca.update(dt); Vigia.update(dt); Disfarce.update(dt); Serial.update(); Realismo.update(dt); Provas.update(dt); Bebado.update(dt); Radio.update(dt); Despacho.update(dt);
+    Pop.update(dt); updateAI(dt); NPC.update(dt); Bairro.update(dt); Bandidos.update(dt); Fofoca.update(dt); Vigia.update(dt); Disfarce.update(dt); Serial.update(); Realismo.update(dt); Provas.update(dt); Fuel.update(dt); Mala.update(); Bebado.update(dt); Radio.update(dt); Despacho.update(dt);
     Barcos.update(dt); Heist.update(dt);
     for (const v of Game.vehicles) updateVehicle(v, dt);
     collideVehicles();
