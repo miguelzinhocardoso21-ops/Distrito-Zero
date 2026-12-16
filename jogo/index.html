@@ -2513,7 +2513,8 @@ function crashFx(x, z, speed, v) {
   spark(x, .8, z, hex('#ffd27a'), 5, 4);
   const d = dist(x, z, Game.player.x, Game.player.z);
   Sfx.play('crash', clamp(speed / 25, .1, 1) * clamp(1 - d / 60, 0, 1));
-  if (v === Game.player.car) Game.shake = Math.max(Game.shake, Math.min(.8, speed / 30));
+  if (v === Game.player.car) Game.shake = Math.max(Game.shake, Math.min(.8, speed / 30))
+  if (v === Game.player.car && speed > 13 && !(v.spec.bike === undefined && v.spec.armor) && (Game.t - (v.crashT || -9)) > .6) { v.crashT = Game.t; damageActor(Game.player, (speed - 13) * 1.1, null, { type: 'car' }); Game.hitStop = Math.max(Game.hitStop || 0, .07); }
 }
 
 function collideVehicles() {
