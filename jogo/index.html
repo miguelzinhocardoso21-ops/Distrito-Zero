@@ -2234,7 +2234,7 @@ function drawActor(a, detail) {
   if (a.rag) { const r = a.rag; Object.assign(p, { rag: r, fall: 0, roll: 0, weapon: null, elbowR: 0, elbowL: 0, armR: r.l[0], armL: r.l[1], spread: .35, twist: 0, amt: 0, lean: 0, bend: 0, stance: 0, headX: r.head ? -.75 : 0, headY: 0, bank: 0, lunge: 0, sway: 0 }); }
   if (a.sitting) Object.assign(p, { sit: true, amt: 0, armR: -.55, armL: -.55, elbowR: .7, elbowL: .7, spread: .08, weapon: null, back: null, hip: null, headY: 0, lean: 0, bend: 0 });
   if (a.lying) Object.assign(p, { fall: 1, amt: 0, armR: .05, armL: .05, elbowR: .1, elbowL: .1, spread: .12, twist: 0, lean: 0, bend: 0, stance: 0, headX: 0, headY: Math.sin(Game.t * .7) * .1, weapon: null, back: null, hip: null });
-  extraPose(a, p); Social.pose(a, p); Socorro.pose(a, p); Cachorro.pose(a, p); Academia.pose(a, p); Cozinha.pose(a, p); Scan.pose(a, p); Rotina.pose(a, p); Fofoca.pose(a, p); Realismo.pose(a, p); smoothPose(a, p); Nado.pose(a, p);
+  extraPose(a, p); Social.pose(a, p); Socorro.pose(a, p); Cachorro.pose(a, p); Academia.pose(a, p); Cozinha.pose(a, p); Scan.pose(a, p); Rotina.pose(a, p); Fofoca.pose(a, p); Realismo.pose(a, p); Bebado.pose(a, p); smoothPose(a, p); Nado.pose(a, p);
   drawHumanoid(a.look, a.x, a.y, a.z, a.h, a.scale, p, a.flash > 0, detail);
 }
 
@@ -6977,7 +6977,7 @@ const UI = {
     for (const s of SPOTS) { const q = World.places[s.id]; out.push({ x: q.x, z: q.z, ch: s.ch, col: S.houses.includes(s.id) ? '#6dff8f' : s.col, label: s.label }); }
     if (!M) for (const d of Missions.available()) out.push({ x: d.at.x, z: d.at.z, ch: d.plan ? 'X' : d.legal ? 'E' : d.job ? '$' : '!', col: missionColor(d), label: d.title, big: !d.job && !d.side, edge: !d.job && !d.side });
     else { const t = M.step.target(M); if (t) out.push({ x: t.x, z: t.z, ch: '★', col: '#ffd21f', big: true, edge: true, label: 'Objetivo' }); for (const a of M.actors) if (!a.dead) out.push({ x: a.x, z: a.z, dot: '#ff4757' }); }
-    out.push(...Vigia.blips(), ...Provas.blips());
+    out.push(...Vigia.blips(), ...Provas.blips(), ...Despacho.blip());
     for (const r of RAMPAS) out.push({ x: r.x, z: r.z, ch: '»', col: S.saltos && S.saltos[r.id] ? '#8d96a6' : '#ffffff', label: 'Rampa de salto' });
     if (Social.com && !Social.com.a.car) out.push({ x: Social.com.a.x, z: Social.com.a.z, dot: '#ff7ab8', r: 7 });
     const dog = Cachorro.d; if (dog && !dog.car) out.push({ x: dog.x, z: dog.z, dot: '#e0a04a', r: 6 });
@@ -7660,7 +7660,7 @@ const PHONE_APPS = [
   ['life', 'Minha Vida', '#6dff8f', '<path d="M12 20C2 13 4 5 8.500 5c2 0 3 1.300 3.500 2.500C12.500 6.300 13.500 5 15.500 5 20 5 22 13 12 20z"/>'],
   ['map', 'Mapa', '#35d0ff', '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>']
 ];
-const DELIVERY = [['X-burger', '+40 de vida', 28, 40], ['Combo caprichado', 'Vida cheia', 55, 100], ['Açaí na tigela', '+25 de vida', 18, 25]];
+const DELIVERY = [['X-burger', '+40 de vida', 28, 40], ['Combo caprichado', 'Vida cheia', 55, 100], ['Açaí na tigela', '+25 de vida', 18, 25], ['Cerveja gelada', 'Fica alegrinho (+5 de vida)', 12, 5]];
 const phoneIcon = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 
 const Phone = {
@@ -7815,6 +7815,7 @@ body.inside #phonebtn{display:none}
     p.hp = Math.min(100, p.hp + m[3]); Vida.eat(m[3]); p.eatT = 1.8; a.pickT = .4;
     // o entregador vai embora andando
     Game.actors = Game.actors.filter(x => x !== a); const w = spawnPed(a.x, a.z, false); w.look = a.look; w.h = a.h; w.mind = a.mind;
+    if (m[0] === 'Cerveja gelada') Bebado.beber();
     this.done(); Sfx.play('pickup'); UI.toast(`${m[0]} entregue. Bom apetite!`, 'good'); Main.save();
   },
   done() { this.order = null; this.btn.classList.remove('busy'); },
@@ -10952,6 +10953,81 @@ const Roupa = {
   },
   pulso(L, c, em) { if (this.tem(L, 'relogio')) G.cube(0, -.7, 0, .22, .05, .24, c('#aeb6c2'), em); }
 };
+// ===== Pacote "estilo GTA IV": rádio nos carros, bebedeira, despacho da polícia e zona de busca =====
+const Bebado = {
+  n: 0, soltou: 0, tela: null,
+  beber() { this.n = Math.min(1.6, this.n + .7); Sfx.play('pickup'); UI.toast('Glub glub... a cerveja bateu', 'good'); },
+  update(dt) {
+    if (this.n <= 0) { if (this.tela) { this.tela.style.filter = this.tela.style.transform = ''; this.tela = null; } return; }
+    this.n = Math.max(0, this.n - dt / 70);
+    this.tela = this.tela || document.querySelector('canvas');
+    if (this.tela) { const k = Math.min(1, this.n); this.tela.style.filter = `blur(${(k * 2.6).toFixed(1)}px) saturate(${1 + k * .4})`; this.tela.style.transform = `rotate(${(Math.sin(Game.t * 1.3) * k * 1.6).toFixed(2)}deg) scale(${1 + k * .05})`; }
+    this.soltou -= dt;
+    if (this.soltou <= 0 && Game.mode === 'play') { this.soltou = rand(9, 16); if (this.n > .3) { Sfx.play('ui'); UI.toast(pick(['*hic*', 'O chão tá girando...', 'Foi só uma cervejinha...']), 'bad'); } }
+  },
+  balanco() { return this.n > .05 ? Math.sin(Game.t * 1.7) * .35 * Math.min(1, this.n) + Math.sin(Game.t * 4.1) * .12 * this.n : 0; },
+  mexe(mv) { if (this.n > .05) { const k = Math.min(1, this.n); mv.x += Math.sin(Game.t * 1.6) * .6 * k; mv.y *= 1 - .25 * k; } },
+  pose(a, p) { if (a === Game.player && this.n > .3 && !Game.player.car) { p.lean = Math.sin(Game.t * 1.5) * .2 * Math.min(1, this.n); p.headY = Math.sin(Game.t * 1.1) * .35; p.sway = Math.sin(Game.t * 2) * Math.min(1, this.n); } }
+};
+
+const Radio = {
+  on: false, est: 0, passo: 0, prox: 0, el: null, g: null,
+  EST: [
+    { nome: 'Vila FM', g: 'Pop', bpm: 112, raiz: 57, esc: [0, 2, 4, 7, 9], leve: 1 },
+    { nome: 'Rap 99', g: 'Hip-hop', bpm: 90, raiz: 48, esc: [0, 3, 5, 7, 10], leve: 2 },
+    { nome: 'Rock Norton', g: 'Rock', bpm: 128, raiz: 52, esc: [0, 2, 3, 5, 7], leve: 3 },
+    { nome: 'Samba Brasil', g: 'Samba', bpm: 100, raiz: 55, esc: [0, 2, 4, 5, 7, 9], leve: 4 }
+  ],
+  init() {
+    const e = this.el = document.createElement('button'); e.type = 'button'; e.id = 'radiochip';
+    e.style.cssText = 'position:absolute;top:calc(var(--maptop,12px) + 4px);left:50%;transform:translateX(-50%);z-index:6;display:none;padding:6px 14px;border:0;border-radius:18px;background:rgba(10,12,18,.72);color:#fff;font:800 15px var(--ui,sans-serif);letter-spacing:.04em';
+    e.addEventListener('click', ev => { ev.stopPropagation(); this.troca(); });
+    (document.getElementById('hud') || document.body).appendChild(e);
+  },
+  troca() {
+    this.est = this.on ? this.est + 1 : this.est; if (this.est >= this.EST.length) { this.on = false; this.est = 0; }
+    else this.on = true;
+    this.mostra(); this.passo = 0; this.prox = 0;
+  },
+  mostra() { if (!this.el) return; const s = this.EST[this.est]; this.el.textContent = this.on ? `📻 ${s.nome} · ${s.g}` : '📻 Rádio desligado'; },
+  nota(m, t, dur, tipo, vol) {
+    const c = Sfx.ctx; if (!c) return; const o = c.createOscillator(), g = c.createGain();
+    o.type = tipo; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g); g.connect(this.g || Sfx.master); o.start(t); o.stop(t + dur + .02);
+  },
+  bumbo(t, vol) { const c = Sfx.ctx, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(40, t + .14); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .2); o.connect(g); g.connect(this.g); o.start(t); o.stop(t + .22); },
+  chiado(t, vol, dur, f) { const c = Sfx.ctx, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = Sfx.noiseBuf; fl.type = 'highpass'; fl.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(fl); fl.connect(g); g.connect(this.g); s.start(t); s.stop(t + dur + .02); },
+  update(dt) {
+    const p = Game.player, no = !!(p && p.car && Game.mode === 'play' && !p.dead);
+    if (this.el) { this.el.style.display = no ? 'block' : 'none'; if (no && !this.el.textContent) this.mostra(); }
+    if (!no || !this.on || !Sfx.ctx || Sfx.muted) return;
+    if (!this.g) { this.g = Sfx.ctx.createGain(); this.g.gain.value = .5; this.g.connect(Sfx.master); }
+    const s = this.EST[this.est], c = Sfx.ctx, passo = 60 / s.bpm / 2;
+    if (!this.prox || this.prox < c.currentTime - 1) this.prox = c.currentTime + .05;
+    while (this.prox < c.currentTime + .25) {
+      const t = this.prox, k = this.passo % 16, bar = Math.floor(this.passo / 16) % 4, grau = [0, 3, 2, 4][bar];
+      const raiz = s.raiz + s.esc[grau % s.esc.length] - 12 * (s.leve === 3 ? 0 : 0);
+      if (s.leve === 1) { if (k % 4 === 0) this.bumbo(t, .9); if (k % 2 === 1) this.chiado(t, .12, .05, 7000); if (k % 8 === 4) this.chiado(t, .25, .1, 2500); if (k % 2 === 0) this.nota(raiz + 12 * (k % 8 === 0 ? 1 : 0) + s.esc[(k >> 1) % s.esc.length], t, passo * 1.6, 'triangle', .18); this.nota(raiz - 12, t, passo * 1.8, 'sine', k % 4 === 0 ? .35 : 0); }
+      else if (s.leve === 2) { if (k === 0 || k === 7 || k === 10) this.bumbo(t, 1); if (k === 4 || k === 12) this.chiado(t, .35, .14, 1800); if (k % 2) this.chiado(t, .1, .04, 8000); if (k % 8 === 0 || k === 6 || k === 11) this.nota(raiz - 12, t, passo * 2.5, 'sine', .55); if (k % 4 === 2) this.nota(raiz + 12 + s.esc[(k >> 2) % s.esc.length], t, passo * 1.3, 'square', .07); }
+      else if (s.leve === 3) { if (k % 4 === 0) this.bumbo(t, 1); if (k % 8 === 4) this.chiado(t, .4, .12, 1500); this.chiado(t, .09, .03, 9000); this.nota(raiz, t, passo * .9, 'sawtooth', .12); this.nota(raiz + 7, t, passo * .9, 'sawtooth', .09); if (k % 4 === 2) this.nota(raiz + 12 + s.esc[(k >> 1) % s.esc.length], t, passo * 1.5, 'square', .08); }
+      else { if (k % 8 === 0 || k % 8 === 3 || k % 8 === 6) this.bumbo(t, .75); if (k % 4 === 2) this.chiado(t, .2, .1, 3000); if (k % 2) this.chiado(t, .08, .04, 9000); if (k % 4 === 0) this.nota(raiz - 12, t, passo * 3, 'sine', .5); this.nota(raiz + 12 + s.esc[(k * 3) % s.esc.length], t, passo * 1.2, 'triangle', k % 3 ? .1 : .16); }
+      this.prox += passo; this.passo++;
+    }
+  }
+};
+
+const Despacho = {
+  visto: false, cd: 0,
+  update(dt) {
+    this.cd -= dt;
+    if (!Police.stars) { this.visto = false; return; }
+    if (Police.seen && !this.visto && this.cd <= 0) {
+      this.visto = true; this.cd = 14; const d = S.proc && S.proc.desc ? S.proc.desc : 'um suspeito';
+      UI.toast(`📻 Central: ${d} visto na região. Todas as unidades!`, 'bad');
+    } else if (!Police.seen && this.visto) { this.visto = false; if (this.cd <= 0) { this.cd = 14; UI.toast('📻 Central: suspeito perdido de vista. Façam a busca na área.', 'good'); } }
+  },
+  blip() { return Police.stars && !Police.seen && Police.lx !== undefined ? [{ x: Police.lx, z: Police.lz, dot: '#ff3b4e55', r: 28 }] : []; }
+};
 // ===== Dia e noite =====
 const Env = { night: 0, sunDir: new Float32Array(3), skySun: new Float32Array(3), sun: [1, 1, 1], amb: [1, 1, 1], ground: [.4, .3, .3], fog: [.9, .7, .8], zenith: [.4, .6, .9], glow: [1, .6, .5], far: 420 };
 const mix3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -11069,7 +11145,7 @@ const Main = {
   init() {
     this.canvas = $('gl');
     if (!R.init(this.canvas)) { $('screen').hidden = false; $('screen').className = 'center'; $('screen').innerHTML = '<div class="card small"><h2>Sem suporte a 3D</h2><p>Este navegador não conseguiu iniciar o WebGL. Tente abrir em outro navegador ou aparelho.</p></div>'; return; }
-    buildCity(); Missions.init(); Vida.init(); UI.init(); Phone.init(); Scan.init(); Golpe.init(); Tune.init(); Social.init(); Rampas.init(); Wheel.init(); Interior.init(); Face.init(); UI.initScreens(); Input.init(this.canvas);
+    buildCity(); Missions.init(); Vida.init(); UI.init(); Phone.init(); Radio.init(); Scan.init(); Golpe.init(); Tune.init(); Social.init(); Rampas.init(); Wheel.init(); Interior.init(); Face.init(); UI.initScreens(); Input.init(this.canvas);
     Input.setTouch(matchMedia('(pointer: coarse)').matches);
     addEventListener('resize', () => this.resize()); this.resize();
     document.addEventListener('visibilitychange', () => { if (document.hidden) { Input.reset(); if (Game.mode === 'play') { this.save(); UI.pause(); } Sfx.quiet(); } });
@@ -11285,13 +11361,15 @@ const Main = {
     if (H.KeyR) Combat.reload();
     if (p.dead) return;
     const mv = Input.move(), fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw);
+    Bebado.mexe(mv);
     const firing = Input.attack || H.Attack || K.KeyJ || Input.btn.attack || H.T_attack;
     if (p.car) {
       const v = p.car;
       const go = p.seq ? 0 : 1;                  // ainda entrando: o carro espera
-      v.throttle = clamp(mv.y * 1.35, -1, 1) * go; v.steer = clamp(mv.x * 1.15, -1, 1); v.hand = !!(K.Space || Input.btn.dodge);
+      v.throttle = clamp(mv.y * 1.35, -1, 1) * go; v.steer = clamp(mv.x * 1.15 + Bebado.balanco(), -1, 1); v.hand = !!(K.Space || Input.btn.dodge);
       v.boost = !!(go && (K.ShiftLeft || K.ShiftRight || Input.btn.nitro));
       if (H.KeyH) { Sfx.play('horn'); NPC.horn(); }
+      if (H.KeyN) Radio.troca();
     } else if (p.nado) Nado.controle(dt, mv, fx, fz);
     else if (p.down <= 0 && !p.seq) {
       let dx = fx * mv.y - fz * mv.x, dz = fz * mv.y + fx * mv.x; const l = Math.hypot(dx, dz); if (l > 0) { dx /= l; dz /= l; }
@@ -11322,7 +11400,7 @@ const Main = {
     if (Game.mode !== 'play' || Interior.on) return;     // entrou numa loja: a rua para aqui
     if (Game.hitStop > 0) { Game.hitStop -= dt; dt *= .15; }
     else if (Rampas.lento()) dt *= .38;      // câmera lenta durante o salto
-    Pop.update(dt); updateAI(dt); NPC.update(dt); Bairro.update(dt); Bandidos.update(dt); Fofoca.update(dt); Vigia.update(dt); Disfarce.update(dt); Serial.update(); Realismo.update(dt); Provas.update(dt);
+    Pop.update(dt); updateAI(dt); NPC.update(dt); Bairro.update(dt); Bandidos.update(dt); Fofoca.update(dt); Vigia.update(dt); Disfarce.update(dt); Serial.update(); Realismo.update(dt); Provas.update(dt); Bebado.update(dt); Radio.update(dt); Despacho.update(dt);
     Barcos.update(dt); Heist.update(dt);
     for (const v of Game.vehicles) updateVehicle(v, dt);
     collideVehicles();
