@@ -2575,6 +2575,7 @@ function collideVehicles() {
 
 function damageVehicle(v, dmg, by) {
   if (v.wreck || dmg <= 0) return;
+  if (v === Game.player.car && Livre.on('carro')) return;
   if (v.ai && v.ai.armor) dmg *= v.ai.armor;
   v.hp -= dmg; v.pv = (v.pv || 0) + rand(-.5, .5) * Math.min(1, dmg / 25); v.rv = (v.rv || 0) + rand(-.7, .7) * Math.min(1, dmg / 25);
   if (by === Game.player) { v.hitByPlayer = true; if (v.spec.law) Police.crime('copHit', v.x, v.z, dmg / 40); }
@@ -3839,7 +3840,7 @@ const Combat = {
       else { Sfx.play('empty'); p.cool = .4; UI.toast('Sem munição. Compre na Armas & Cia.', 'bad'); this.cycle(-1); }
       return;
     }
-    am.mag--; p.cool = w.rate; p.aim = 1.4; p.recoil = w.kick || 1; Game.kick = Math.min(1.2, (Game.kick || 0) + (w.kick || 1) * .55);
+    if (!Livre.on('municao')) am.mag--; p.cool = w.rate; p.aim = 1.4; p.recoil = w.kick || 1; Game.kick = Math.min(1.2, (Game.kick || 0) + (w.kick || 1) * .55);
     // o tiro vai exatamente para onde a mira (centro da tela) aponta, também para cima e para baixo
     const aim = aimLine(cam);
     const yaw = Math.atan2(aim.d.x, aim.d.z);
@@ -4469,7 +4470,7 @@ const Police = {
     if (v > 0) this.add(v);
     if (cop && this.stars < 1) this.setStars(1);
   },
-  add(v) { this.lx = Game.player.x; this.lz = Game.player.z; this.heat = Math.min(800, this.heat + v); let s = 0; for (let i = 1; i <= 6; i++) if (this.heat >= this.TH[i]) s = i; if (s > this.stars) { this.stars = s; this.evade = 0; this.cd = Math.min(this.cd, 1.2); UI.starFlash(); if (s === 6) { UI.banner('EXÉRCITO NA RUA', 'Agora o exército está atrás de você!', 'bad', 3.5); Sfx.play('horn'); } } },
+  add(v) { if (Livre.on('policia')) return; this.lx = Game.player.x; this.lz = Game.player.z; this.heat = Math.min(800, this.heat + v); let s = 0; for (let i = 1; i <= 6; i++) if (this.heat >= this.TH[i]) s = i; if (s > this.stars) { this.stars = s; this.evade = 0; this.cd = Math.min(this.cd, 1.2); UI.starFlash(); if (s === 6) { UI.banner('EXÉRCITO NA RUA', 'Agora o exército está atrás de você!', 'bad', 3.5); Sfx.play('horn'); } } },
   setStars(n) { if (n > this.stars) this.add(this.TH[n] - this.heat); this.evade = 0; },
   clear() {
     this.heat = this.stars = this.evade = this.bust = this.limit = 0;
@@ -5323,7 +5324,7 @@ for (const k in VEHICLES) VEHICLES[k].price = Math.round(VEHICLES[k].price * Eco
 for (const k in WEAPONS) { const w = WEAPONS[k]; if (w.price) w.price = Math.round(w.price * Economia.armas / 10) * 10; if (w.packPrice) w.packPrice = Math.round(w.packPrice * Economia.armas / 10) * 10; }
 const Money = {
   add(v) { v = Math.round(v); S.money += v; if (v > 0) S.stats.ganhos += v; UI.moneyPop(v); },
-  spend(v) { if (S.money < v) return false; S.money -= v; UI.moneyPop(-v); return true; }
+  spend(v) { if (Livre.on('dinheiro')) return true; if (S.money < v) return false; S.money -= v; UI.moneyPop(-v); return true; }
 };
 function onPlayerRam(v, speed) { if (v.ai && v.ai.mode === 'cruise') { Police.crime('hitCiv', v.x, v.z, speed / 14); NPC.carHit(v, speed); } }
 
@@ -7172,10 +7173,11 @@ Object.assign(UI, {
       ? [['Direcional (esquerda)', 'Andar e dirigir. Até o fim, corre e gasta fôlego'], ['Arrastar à direita', 'Girar a câmera'], ['ATACAR', 'Soco, taco ou tiro (segure)'], ['ESQUIVA / FREIO', 'Rolar a pé, freio de mão no veículo'], ['MIRAR', 'Liga e desliga a mira com zoom (arma de fogo)'], ['AÇÃO', 'Entrar, sair, falar, comprar'], ['ARMA (toque)', 'Próxima arma'], ['ARMA (segure e arraste)', 'Roda de armas: arraste até a arma e solte'], ['Tocar na arma (no alto)', 'Próxima arma'], ['Tocar no minimapa', 'Mapa da cidade'], ['Botão do celular', 'Serviços, seu carro, táxi e lanche'], ['NITRO', 'No carro com nitro instalado']]
       : [['WASD ou setas', 'Andar e dirigir'], ['Shift', 'Correr (gasta fôlego)'], ['Mouse', 'Girar a câmera'], ['Clique ou J', 'Soco, taco ou tiro'], ['Espaço', 'Esquiva a pé, freio de mão'], ['Botão direito (segure) ou C', 'Mirar: zoom, câmera no ombro direito'], ['E', 'Entrar, sair, falar, comprar'], ['Q (toque)', 'Próxima arma'], ['Q (segure)', 'Roda de armas: mova o mouse até a arma e solte'], ['Roda do mouse ou 1 a 8', 'Trocar de arma (7 granada, 8 molotov)'], ['R', 'Recarregar'], ['H', 'Buzina'], ['Shift no carro', 'Nitro (se instalado)'], ['M', 'Mapa'], ['T', 'Celular'], ['Esc ou P', 'Pausa']];
     this.screen(`<div class="card"><header><h2>Pausado</h2><b class="cash">${fmt(S.money)}</b></header><div class="scroll">
-<div class="menu wrap">${btn('Continuar', 'resume', '', 'gold')}${btn('Mapa', 'map')}${btn('Modo Serial Killer: ' + (Serial.on ? 'LIGADO' : 'desligado'), 'serial', '', Serial.on ? 'gold' : '')}${btn('Minha vida', 'vida')}${btn('Som: ' + (Sfx.muted ? 'desligado' : 'ligado'), 'mute')}${btn('Vozes: ' + (NPC.voices ? 'ligadas' : 'desligadas'), 'voices')}${btn('Gráficos: ' + (Main.quality ? 'bonitos' : 'leves'), 'quality')}${btn('Clima: ' + Clima.nomeModo(), 'clima')}${btn('Tela cheia', 'full')}${Missions.cur ? btn('Abandonar missão', 'quit', '', 'danger') : ''}${btn('Menu inicial', 'menu')}</div>
+<div class="menu wrap">${btn('Continuar', 'resume', '', 'gold')}${btn('Mapa', 'map')}${btn('Modo Livre (cheats)', 'livre')}${btn('Modo Serial Killer: ' + (Serial.on ? 'LIGADO' : 'desligado'), 'serial', '', Serial.on ? 'gold' : '')}${btn('Minha vida', 'vida')}${btn('Som: ' + (Sfx.muted ? 'desligado' : 'ligado'), 'mute')}${btn('Vozes: ' + (NPC.voices ? 'ligadas' : 'desligadas'), 'voices')}${btn('Gráficos: ' + (Main.quality ? 'bonitos' : 'leves'), 'quality')}${btn('Clima: ' + Clima.nomeModo(), 'clima')}${btn('Tela cheia', 'full')}${Missions.cur ? btn('Abandonar missão', 'quit', '', 'danger') : ''}${btn('Menu inicial', 'menu')}</div>
 <h3>Controles</h3><dl>${keys.map(k => `<dt>${k[0]}</dt><dd>${k[1]}</dd>`).join('')}</dl>
 <p class="note">Missões: ${S.stats.missoes} · Inimigos derrubados: ${S.stats.nocautes} · Total ganho: ${fmt(S.stats.ganhos)}</p></div></div>`, 'center');
     this.on = {
+      livre: () => Livre.painel(),
       serial: () => { Serial.liga(!Serial.on); this.close(); },
       resume: () => this.close(), map: () => this.bigMap(), vida: () => this.vida('pause'),
       mute: () => { Sfx.setMuted(!Sfx.muted); this.pause(); },
@@ -11089,6 +11091,7 @@ const Fuel = {
     const p = Game.player, v = p && p.car, e = this.chip;
     if (!v || Game.mode !== 'play' || v.spec.boat) { if (e) e.style.display = 'none'; return; }
     this.tanque(v);
+    if (Livre.on('gas')) return;
     v.gas = Math.max(0, v.gas - (Math.abs(v.speed) * .011 + .004) * dt * (v.boost ? 2.2 : 1));
     if (v.gas <= 0 && !v.semGas) { v.semGas = true; v.boost = false; UI.banner('SEM GASOLINA', 'O motor morreu. Ande até um posto ou chame um táxi pelo celular.', 'bad', 4); Sfx.play('fail'); }
     if (v.gas > 0) v.semGas = false;
@@ -11148,6 +11151,49 @@ const Decor = {
     // luminária de chão e vaso extra
     if (h(5, 2)) { E(-1.2, 0, D - .7, .07, 1.7, .07, '#2a2a30'); E(-1.2, 1.7, D - .7, .42, .32, .42, '#fff0c0', 1); }
     if (o.plant) { o.plant(M * (hw - .7), 1.0); if (h(6, 2)) o.plant(M * -(hw - .6), D - 1.0); }
+  }
+};
+// ===== Modo Livre (cheats): poderes, dinheiro, armas, teleporte e carros =====
+const Livre = {
+  OPCOES: [['vida', 'Vida infinita'], ['stam', 'Fôlego infinito'], ['dinheiro', 'Dinheiro infinito'], ['municao', 'Munição infinita'], ['policia', 'Sem polícia'], ['gas', 'Gasolina infinita'], ['carro', 'Carro indestrutível'], ['super', 'Super velocidade']],
+  on(k) { return !!(S.cheat && S.cheat[k]); },
+  update() {
+    const p = Game.player; if (!S.cheat || !p) return;
+    Combat.god = !!S.cheat.vida;
+    if (S.cheat.vida && !p.dead) { p.hp = Math.max(p.hp, p.maxHp || 100); p.armor = Math.max(p.armor || 0, 100); }
+    if (S.cheat.stam) { p.stam = 100; p.tired = false; }
+    if (S.cheat.policia && Police.stars) Police.clear();
+    if (S.cheat.gas && p.car) p.car.gas = 100;
+    if (S.cheat.carro && p.car) { p.car.hp = p.car.maxHp || p.car.spec.hp; p.car.wreck = false; }
+  },
+  painel() {
+    Game.mode = 'pause'; Sfx.quiet(); S.cheat = S.cheat || {};
+    const tg = this.OPCOES.map(([k, n]) => btn(`${S.cheat[k] ? '✔ ' : ''}${n}`, 't_' + k, '', S.cheat[k] ? 'gold' : '')).join('');
+    const hr = [['Amanhecer', 6], ['Meio-dia', 12], ['Pôr do sol', 17.5], ['Noite', 22]].map(([n, h]) => btn(n, 'h_' + h)).join('');
+    const tp = ['home', 'guns', 'clothes', 'dealer', 'hosp', 'academia', 'market', 'posto'].filter(id => World.places[id]).map(id => btn(World.places[id].name, 'tp_' + id)).join('');
+    const vc = Object.keys(VEHICLES).map(k => btn(VEHICLES[k].name, 'v_' + k)).join('');
+    UI.screen(`<div class="card"><header><h2>Modo Livre</h2><b class="cash">${fmt(S.money)}</b></header><div class="scroll">
+<h3>Poderes</h3><div class="menu wrap">${tg}</div>
+<h3>Ações</h3><div class="menu wrap">${btn('+ $1.000.000', 'a_money')}${btn('Todas as armas', 'a_armas')}${btn('Curar tudo', 'a_cura')}${btn('Limpar procurado', 'a_pol')}${btn('Consertar carro', 'a_fix')}${btn('Trocar clima', 'a_clima')}</div>
+<h3>Hora do dia</h3><div class="menu wrap">${hr}</div>
+<h3>Teleportar</h3><div class="menu wrap">${tp}</div>
+<h3>Criar veículo</h3><div class="menu wrap">${vc}</div>
+<p class="note">As opções ficam salvas. Dá pra desligar quando quiser.</p></div><footer>${btn('Voltar', 'back', '', 'gold')}</footer></div>`, 'center');
+    const on = { back: () => UI.pause(), a_money: () => { S.money += 1000000; this.painel(); }, a_armas: () => { for (const w of WORDER) { Combat.give(w, 999); } UI.toast('Todas as armas!', 'good'); this.painel(); },
+      a_cura: () => { const p = Game.player; p.hp = p.maxHp || 100; p.armor = 100; p.stam = 100; p.tired = false; Vida.rest && 0; UI.toast('Curado', 'good'); },
+      a_pol: () => { Police.clear(); UI.toast('Procurado limpo', 'good'); }, a_fix: () => { const v = Game.player.car; if (v) { v.hp = v.maxHp || v.spec.hp; v.wreck = false; v.gas = 100; UI.toast('Carro novo!', 'good'); } else UI.toast('Entre num carro primeiro'); },
+      a_clima: () => { Clima.ciclar(); this.painel(); } };
+    for (const [k] of this.OPCOES) on['t_' + k] = () => { S.cheat[k] = !S.cheat[k]; if (k === 'vida' && !S.cheat[k]) Combat.god = false; this.painel(); };
+    for (const h of [6, 12, 17.5, 22]) on['h_' + h] = () => { S.time = h; UI.toast('Hora ajustada', 'good'); };
+    for (const id of ['home', 'guns', 'clothes', 'dealer', 'hosp', 'academia', 'market', 'posto']) on['tp_' + id] = () => this.tp(id);
+    for (const k of Object.keys(VEHICLES)) on['v_' + k] = () => this.carro(k);
+    UI.on = on;
+  },
+  tp(id) { const q = World.places[id], p = Game.player; if (!q) return; if (Interior.on) Interior.exit(); p.x = q.park ? q.park.x : q.x; p.z = q.park ? q.park.z : q.z + (q.side || 1) * 4; if (p.car) { p.car.x = p.x; p.car.z = p.z; } UI.close(); UI.toast('Teleportado: ' + q.name, 'good'); },
+  carro(tipo) {
+    const p = Game.player; if (Interior.on) Interior.exit(); UI.close();
+    const x = p.x + Math.sin(p.h) * 6, z = p.z + Math.cos(p.h) * 6;
+    const v = new Vehicle(tipo, x, z, p.h, pick(['#c0392b', '#2e86c1', '#f1c40f', '#1c1c1c', '#e8e8e8'])); v.owned = true; Game.vehicles.push(v); UI.toast(VEHICLES[tipo].name + ' criado', 'good');
   }
 };
 // ===== Dia e noite =====
@@ -11500,7 +11546,7 @@ const Main = {
       else if (mv.mag > .12) {
         const sprint = !this.ads && !p.tired && p.stam > 0 && (K.ShiftLeft || K.ShiftRight || Input.joy.id !== null && mv.mag > .96);
         if (sprint) spendStamina(p, STAMINA.run * dt);
-        let spd = (sprint ? 8.4 : 5.4) * Math.min(1, mv.mag * 1.2);
+        let spd = (sprint ? 8.4 : 5.4) * Math.min(1, mv.mag * 1.2) * (Livre.on('super') ? 2 : 1);
         if (p.atk > 0) spd *= .22; else if (p.aim > .7) spd *= .72;
         if (this.ads) spd *= .65;
         p.x += dx * spd * dt; p.z += dz * spd * dt;
@@ -11522,7 +11568,7 @@ const Main = {
     if (Game.mode !== 'play' || Interior.on) return;     // entrou numa loja: a rua para aqui
     if (Game.hitStop > 0) { Game.hitStop -= dt; dt *= .15; }
     else if (Rampas.lento()) dt *= .38;      // câmera lenta durante o salto
-    Pop.update(dt); updateAI(dt); NPC.update(dt); Bairro.update(dt); Bandidos.update(dt); Fofoca.update(dt); Vigia.update(dt); Disfarce.update(dt); Serial.update(); Realismo.update(dt); Provas.update(dt); Fuel.update(dt); Mala.update(); Bebado.update(dt); Radio.update(dt); Despacho.update(dt);
+    Pop.update(dt); updateAI(dt); NPC.update(dt); Bairro.update(dt); Bandidos.update(dt); Fofoca.update(dt); Vigia.update(dt); Disfarce.update(dt); Serial.update(); Realismo.update(dt); Provas.update(dt); Fuel.update(dt); Livre.update(); Mala.update(); Bebado.update(dt); Radio.update(dt); Despacho.update(dt);
     Barcos.update(dt); Heist.update(dt);
     for (const v of Game.vehicles) updateVehicle(v, dt);
     collideVehicles();
