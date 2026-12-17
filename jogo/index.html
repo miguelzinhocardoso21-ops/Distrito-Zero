@@ -6881,7 +6881,7 @@ const UI = {
     if (Scan.on && (Interior.on || p.dead)) Scan.fechar();
     if (Interior.on) return Interior.overlay(g, this);
     if (Scan.on) Scan.draw(g, this, cam);
-    Vigia.draw(g, this);
+    Vigia.draw(g, this); Realismo.glare(g, this);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     let boss = null;
     for (const a of Game.actors) {
@@ -10939,6 +10939,29 @@ const Perna = {
     for (const a of Game.actors) if (a.perna && !a.dead) { a.lying = true; a.down = Math.max(a.down || 0, 1); a.vx = a.vz = 0; a.moving = 0; if (Game.t > (a.gemeT || 0)) { a.gemeT = Game.t + rand(4, 8); NPC.say(a, ['Ai... minha perna...', 'Alguém me ajuda!', '*geme de dor*'], { pri: 1 }); } }
   }
 };
+
+Object.assign(Realismo, {
+  gl: 0,
+  glare(g, ui) {
+    const env = R.env, cam = R.cam; if (!env || !cam || Interior.on || Game.mode !== 'play') { this.gl = 0; return; }
+    const sd = env.sunDir; let alvo = 0;
+    if (sd[1] > .05) {
+      const pt = ui.project(cam.x + sd[0] * 500, cam.y + sd[1] * 500, cam.z + sd[2] * 500);
+      if (pt && pt.x > -300 && pt.x < ui.W + 300 && pt.y > -420 && pt.y < ui.H + 300 && World.los(cam.x, cam.z, cam.x + sd[0] * 70, cam.z + sd[2] * 70)) {
+        alvo = clamp(sd[1] * 3, 0, 1) * (Clima.s && Clima.s.chuva ? .25 : 1);
+        this.gp = pt;
+      }
+    }
+    this.gl += (alvo - this.gl) * .08; if (this.gl < .02 || !this.gp) return;
+    const p = this.gp, r = Math.max(ui.W, ui.H) * .55, a = this.gl;
+    g.save(); g.globalCompositeOperation = 'lighter';
+    let gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r); gr.addColorStop(0, `rgba(255,236,190,${.34 * a})`); gr.addColorStop(.25, `rgba(255,214,150,${.12 * a})`); gr.addColorStop(1, 'rgba(255,200,120,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, ui.W, ui.H);
+    const cx = ui.W / 2, cy = ui.H / 2;
+    for (const [t, rr, al] of [[.5, 26, .1], [.8, 14, .12], [1.3, 40, .07], [1.7, 18, .1]]) { const x = p.x + (cx - p.x) * t * 1.1, y = p.y + (cy - p.y) * t * 1.1; gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, `rgba(255,230,190,${al * a})`); gr.addColorStop(1, 'rgba(255,230,190,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+    g.restore();
+  }
+});
 // ===== Roupas e rostos mais detalhados =====
 // variar(): sorteia estilos de camisa, calça, calçado e acessórios. As funções desenham os detalhes (só de perto).
 const Roupa = {
@@ -11325,7 +11348,7 @@ const Main = {
   },
   resize() {
     const box = $('app').getBoundingClientRect(), W = Math.max(1, box.width), H = Math.max(1, box.height);
-    const dpr = this.quality ? Math.min(devicePixelRatio || 1, Input.touch ? 1.4 : 1.75) : .75;
+    const dpr = this.quality ? Math.min(devicePixelRatio || 1, Input.touch ? 1.5 : 2) : .75;
     this.W = W; this.H = H; this.canvas.width = Math.round(W * dpr); this.canvas.height = Math.round(H * dpr);
     UI.resize(W, H, Math.min(devicePixelRatio || 1, 2));
   },
