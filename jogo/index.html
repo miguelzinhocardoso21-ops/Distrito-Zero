@@ -352,6 +352,40 @@ class MeshBuilder {
   }
 }
 
+// caixa com quinas chanfradas e normais suavizadas: tira o aspecto de "bloco" sem mudar o estilo
+function bevelBox(mb, x0, y0, z0, x1, y1, z1, col, em, e) {
+  const lo = [x0, y0, z0], hi = [x1, y1, z1], N = (a, s) => { const n = [0, 0, 0]; n[a] = s; return n; };
+  const P = (o) => o.map((v, a) => v === 'o-' ? lo[a] : v === 'o+' ? hi[a] : v === 'i-' ? lo[a] + e : v === 'i+' ? hi[a] - e : v);
+  const emit = (pts, ns) => {
+    const sum = [0, 0, 0]; ns.forEach(n => n.forEach((v, i) => sum[i] += v));
+    const a = pts[0], b = pts[1], c = pts[2], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const g = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    if (g[0] * sum[0] + g[1] * sum[1] + g[2] * sum[2] < 0) { pts.reverse(); ns.reverse(); }
+    for (let i = 1; i < pts.length - 1; i++) for (const k of [0, i, i + 1]) mb.vert(pts[k], ns[k], col, em, -1, -1);
+  };
+  const sg = s => s < 0 ? '-' : '+', out = (s) => 'o' + sg(s), inn = (s) => 'i' + sg(s);
+  for (let a = 0; a < 3; a++) for (const s of [-1, 1]) {        // faces
+    const b = (a + 1) % 3, c = (a + 2) % 3, q = []; 
+    for (const [sb, sc] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const o = [0, 0, 0]; o[a] = out(s); o[b] = inn(sb); o[c] = inn(sc); q.push(P(o)); }
+    emit(q, q.map(() => N(a, s)));
+  }
+  for (let a = 0; a < 3; a++) { const b = (a + 1) % 3, c = (a + 2) % 3; for (const sa of [-1, 1]) for (const sb of [-1, 1]) {      // arestas ao longo de c
+    const q = [], ns = [];
+    for (const [sc, face] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { const o = [0, 0, 0]; if (!face) { o[a] = out(sa); o[b] = inn(sb); } else { o[b] = out(sb); o[a] = inn(sa); } o[c] = inn(sc); q.push(P(o)); ns.push(face ? N(b, sb) : N(a, sa)); }
+    emit(q, ns); } }
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {      // cantos
+    emit([P([out(sx), inn(sy), inn(sz)]), P([inn(sx), out(sy), inn(sz)]), P([inn(sx), inn(sy), out(sz)])], [N(0, sx), N(1, sy), N(2, sz)]);
+  }
+}
+MeshBuilder.round = false;
+{ const _box = MeshBuilder.prototype.box;
+  MeshBuilder.prototype.box = function (x0, y0, z0, x1, y1, z1, col, em = 0, skipBottom = true) {
+    const w = x1 - x0, h = y1 - y0, d = z1 - z0, m = Math.min(w, h, d);
+    if (MeshBuilder.round && m > .12 && w < 3.2 && d < 3.2 && h < 3.2) return bevelBox(this, x0, y0, z0, x1, y1, z1, col, em, Math.min(.07, m * .16));
+    return _box.call(this, x0, y0, z0, x1, y1, z1, col, em, skipBottom);
+  };
+}
+
 // ===== Renderizador WebGL =====
 // céu em degradê (usado no fundo, na névoa e nos reflexos) e correção de cor
 const GLSL_SKY = `
@@ -460,6 +494,7 @@ gl_FragColor=vec4(grade(c),1.0);}`;
     // cubo unitário
     const mb = new MeshBuilder(); mb.box(-.5, -.5, -.5, .5, .5, .5, [1, 1, 1], 0, false);
     this.cube = this.mesh(mb);
+    const rb2 = new MeshBuilder(); bevelBox(rb2, -.5, -.5, -.5, .5, .5, .5, [1, 1, 1], 0, .15); this.rcube = this.mesh(rb2);
     const q = new MeshBuilder(); q.disc(0, 0, 0, 1, [1, 1, 1], [1, 1, 1], 10); this.discMesh = this.mesh(q);
     this.vp = new Float32Array(16); this.proj = new Float32Array(16); this.view = new Float32Array(16);
     this.ident = m4id(new Float32Array(16));
@@ -623,7 +658,8 @@ const G = {
     for (let r = 0; r < 4; r++) { o[r] = m[r] * sx; o[4 + r] = m[4 + r] * sy; o[8 + r] = m[8 + r] * sz; o[12 + r] = m[12 + r] + m[r] * x + m[4 + r] * y + m[8 + r] * z; }
     return o;
   },
-  cube(x, y, z, sx, sy, sz, col, em = 0) { R.draw(R.cube, this.local(x, y, z, sx, sy, sz), col, em, 1); },
+  soft: false,
+  cube(x, y, z, sx, sy, sz, col, em = 0) { R.draw(this.soft ? R.rcube : R.cube, this.local(x, y, z, sx, sy, sz), col, em, 1); },
   glass(x, y, z, sx, sy, sz, col, alpha, additive = false, em = 1) { R.later(R.cube, this.local(x, y, z, sx, sy, sz), col, em, alpha, additive); },
   disc(x, y, z, r, col, alpha, additive = false) { R.later(R.discMesh, this.local(x, y, z, r, 1, r), col, 1, alpha, additive); }
 };
@@ -1864,7 +1900,8 @@ function stepRag(a, dt) {
 }
 
 // ===== Desenho do boneco de blocos =====
-function drawHumanoid(L, x, y, z, h, s, p, flash, detail) {
+function drawHumanoid(L, x, y, z, h, s, p, flash, detail) { G.soft = true; try { return drawHumanoid0(L, x, y, z, h, s, p, flash, detail); } finally { G.soft = false; } }
+function drawHumanoid0(L, x, y, z, h, s, p, flash, detail) {
   const white = [1, .93, .85];
   const em = flash ? .8 : 0;
   const c = k => flash ? white : (typeof k === 'string' ? hex(k) : k);
@@ -6251,7 +6288,8 @@ body.inside [data-btn="attack"],body.inside [data-btn="dodge"],body.inside [data
   },
 
   // ----- montagem da sala -----
-  build() {
+  build() { MeshBuilder.round = true; try { return this.build0(); } finally { MeshBuilder.round = false; } },
+  build0() {
     const cfg = this.cfg, kind = this.kind, id = this.id, X = this.X, W = cfg.w, D = cfg.d, hw = W / 2;
     const mb = new MeshBuilder(), C = h => hex(h);
     this.stands = []; this.solids = []; this.cars = []; this.people = []; this.seller = null;
