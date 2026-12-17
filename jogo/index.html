@@ -1936,12 +1936,12 @@ function drawHumanoid0(L, x, y, z, h, s, p, flash, detail) {
       l.hip += -.9 * bend + stance * (side < 0 ? .3 : -.36) + (p.tuck || 0) * -1.6;
       l.knee += 1.8 * bend + stance * (side < 0 ? .12 : .32) + (p.tuck || 0) * 2.1;
     }
-    G.push(); G.t(side * .18, .95, 0); if (swing) G.rz(side * swing * .8);
+    G.push(); G.t(side * .165, .95, 0); if (swing) G.rz(side * swing * .8);
     G.rx(p.rag ? p.rag.l[side < 0 ? 2 : 3] : swing ? -1.4 * swing : p.sit ? -1.35 : kick ? p.kickHip : l.hip);
-    G.cube(0, -.22, 0, .29, .48, .32, L.skirt ? skin : pants, em);
+    G.cube(0, -.22, 0, .25, .48, .28, L.skirt ? skin : pants, em);
     G.t(0, -.45, 0); G.rx(p.rag || p.sit && !swing ? 0 : swing ? .9 * swing : kick ? p.kickKnee : l.knee);
-    G.cube(0, -.2, -.004, .27, .44, .3, L.skirt || L.bermuda ? skin : pants, em);
-    G.cube(0, -.43, .05, .31, .15, .42, shoes, em);
+    G.cube(0, -.2, -.004, .21, .44, .245, L.skirt || L.bermuda ? skin : pants, em);
+    G.cube(0, -.43, .05, .26, .15, .4, shoes, em);
     if (detail) Roupa.perna(L, c, em, pants, shoes, side);
     G.pop();
   }
@@ -1958,8 +1958,8 @@ function drawHumanoid0(L, x, y, z, h, s, p, flash, detail) {
   if (L.skirt && !p.noLegs) { if (p.sit) G.cube(0, .93, .18, .66, .24, .62, pants, em); else { G.cube(0, .88, 0, .67, .22, .43, pants, em); G.cube(0, .72, 0, .72, .16, .48, pants, em); } }
   const slim = L.fem ? .87 : 1;
   const st = L.top, bare = st === 'regata', long = st === 'moletom' || st === 'jaqueta' || st === 'terno' || st === 'uniforme' || st === 'camo';
-  G.cube(0, 1.14, 0, .62 * slim * slim, .38, .36, bare ? top : c(shadeHex(L.topColor, .92)), em);
-  G.cube(0, 1.52, 0, (bare ? .62 : .76) * slim, .42, .42, top, em);
+  G.cube(0, 1.14, 0, .56 * slim * slim, .38, .34, bare ? top : c(shadeHex(L.topColor, .92)), em);
+  G.cube(0, 1.52, 0, (bare ? .58 : .7) * slim, .42, .4, top, em);
   if (bare) for (const side of [-1, 1]) G.cube(side * .34 * slim, 1.64, 0, .12, .2, .36, skin, em);
   G.cube(0, .97, 0, .63 * slim, .09, .37, dark, em);
   if (detail) {
@@ -1978,12 +1978,22 @@ function drawHumanoid0(L, x, y, z, h, s, p, flash, detail) {
   if (p.umbrella) { G.push(); drawUmbrella(p.umbrella, em); G.pop(); }
   // cabeça
   G.push(); if (p.headX || p.headY) { G.t(0, 1.76, 0); G.ry(p.headY || 0); G.rx(p.headX || 0); G.t(0, -1.76, 0); }
-  G.cube(0, 1.78, 0, .24, .12, .24, skin, em);
-  G.cube(0, 2.04, 0, .44, .44, .43, skin, em);
+  G.cube(0, 1.79, 0, .17, .15, .17, skin, em);
+  G.cube(0, 2.08, 0, .41, .36, .43, skin, em);
+  G.cube(0, 1.9, .015, .32, .15, .39, skin, em);
   if (detail) {
     Roupa.rosto(L, c, em, skin, dark, detail);
-    for (const e of [-1, 1]) { G.cube(e * .1, 2.07, .218, .07, .065, .015, dark, em); G.cube(e * .1, 2.14, .218, .12, .03, .015, hc, em); }
-    G.cube(0, 1.92, .218, .14, L.fem ? .045 : .028, .012, c(L.fem ? '#c23c5a' : '#8a4a42'), em);
+    const iris = c(L.eye || '#3b2a1e');
+    for (const e of [-1, 1]) {
+      G.cube(e * .1, 2.07, .218, .075, .075, .015, iris, em); G.cube(e * .1, 2.07, .222, .036, .04, .012, dark, em); G.cube(e * .095, 2.09, .226, .02, .02, .01, c('#ffffff'), 1);
+      G.cube(e * .1, 2.145, .218, L.fem ? .125 : .14, L.fem ? .026 : .04, .015, hc, em);
+      if (L.fem) G.cube(e * .1, 2.11, .219, .13, .018, .014, dark, em);
+      if (L.fem) G.cube(e * .15, 1.99, .216, .08, .05, .01, c(shadeHex('#e0807a', 1)), em);
+      G.cube(e * .045, 1.965, .222, .03, .09, .035, skin, em);
+    }
+    G.cube(0, 1.945, .218, .15, L.fem ? .03 : .022, .012, c(L.fem ? '#c23c5a' : '#7a4038'), em);
+    G.cube(0, 1.915, .216, .12, L.fem ? .03 : .026, .012, c(L.fem ? '#d9506e' : '#9a5a50'), em);
+    G.cube(0, 1.84, .2, .12, .03, .03, skin, em);
     if (L.beard === 'barba') { G.cube(0, 1.86, .19, .45, .09, .09, hc, em); G.cube(-.2, 1.93, .12, .06, .2, .2, hc, em); G.cube(.2, 1.93, .12, .06, .2, .2, hc, em); }
     if (L.beard === 'cavanhaque') { G.cube(0, 1.85, .21, .18, .09, .05, hc, em); G.cube(0, 1.955, .222, .2, .03, .015, hc, em); }
     if (L.glasses === 'escuros') { for (const e of [-1, 1]) G.cube(e * .11, 2.07, .235, .17, .1, .02, dark, em); G.cube(0, 2.09, .235, .08, .025, .02, dark, em); }
@@ -2012,12 +2022,12 @@ function drawHumanoid0(L, x, y, z, h, s, p, flash, detail) {
   G.pop();
   // braços
   for (const side of [-1, 1]) {
-    G.push(); G.t(side * (L.fem ? .45 : .5), 1.66, 0); G.rx(side < 0 ? p.armR : p.armL); G.rz(side * p.spread);
-    G.cube(0, -.17, 0, .25, .42, .29, bare ? skin : top, em);
+    G.push(); G.t(side * (L.fem ? .41 : .46), 1.66, 0); G.rx(side < 0 ? p.armR : p.armL); G.rz(side * p.spread);
+    G.cube(0, -.17, 0, .21, .42, .25, bare ? skin : top, em);
     const elbow = (side < 0 ? p.elbowR : p.elbowL) || 0;
     if (elbow) { G.t(0, -.37, 0); G.rx(-elbow); G.t(0, .37, 0); }
-    G.cube(0, -.52, 0, .21, .32, .24, long ? top : skin, em);
-    G.cube(0, -.75, 0, .19, .17, .21, skin, em);
+    G.cube(0, -.52, 0, .175, .32, .21, long ? top : skin, em);
+    G.cube(0, -.75, 0, .16, .17, .18, skin, em);
     if (detail && side > 0) Roupa.pulso(L, c, em);
     if (side < 0 && p.weapon && p.weapon !== 'punho') drawHeldWeapon(p.weapon, c);
     G.pop();
@@ -11021,6 +11031,7 @@ const Roupa = {
       if (!l.skirt && Math.random() < .6) acc.push('cinto');
       l.acc = acc; l.velho = Math.random() < .12;
       if (l.velho) l.hairColor = '#b8b8b4';
+      l.eye = pick(['#3b2a1e', '#3b2a1e', '#5a3b22', '#2b4f7a', '#2f6b3a', '#6a7a86']);
       l.mochilaCor = pick(['#2f5d3a', '#7a1f28', '#2a3f6e', '#3a3d42', '#c27a2e']);
     }
     return l;
@@ -11057,7 +11068,8 @@ const Roupa = {
   },
   rosto(L, c, em, skin, dark, detail) {
     for (const e of [-1, 1]) { G.cube(e * .1, 2.07, .2165, .11, .08, .008, c('#f2f2ee'), em); G.cube(e * .225, 2.03, 0, .035, .1, .07, skin, em); }
-    G.cube(0, 1.99, .235, .07, .1, .05, c(shadeHex(typeof L.skin === 'string' ? L.skin : '#c8946a', .88)), em);
+    G.cube(0, 1.995, .237, .085, .12, .075, c(shadeHex(typeof L.skin === 'string' ? L.skin : '#c8946a', .9)), em);
+    G.cube(0, 1.95, .262, .11, .04, .04, c(shadeHex(typeof L.skin === 'string' ? L.skin : '#c8946a', .82)), em);
     if (L.velho) for (const e of [-1, 1]) G.cube(e * .1, 2.0, .219, .1, .015, .008, c('#00000030'.slice(0, 7)), 0);
     if (this.tem(L, 'brinco')) for (const e of [-1, 1]) G.cube(e * .24, 1.96, 0, .03, .06, .03, c('#e0c050'), em);
     if (this.tem(L, 'fone')) { for (const e of [-1, 1]) G.cube(e * .255, 2.04, 0, .07, .2, .2, c('#17191d'), em); G.cube(0, 2.27, 0, .5, .04, .1, c('#17191d'), em); }
