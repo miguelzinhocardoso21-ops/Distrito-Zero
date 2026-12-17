@@ -4563,7 +4563,7 @@ const Pop = {
     }
     Game.actors = Game.actors.filter(a => !a.remove); Game.vehicles = Game.vehicles.filter(v => !v.remove);
     let peds = Game.actors.filter(a => a.team === 'civ' && !a.dead).length, patrol = Game.actors.filter(a => a.team === 'cop' && a.ai.type === 'ped').length;
-    for (let t = 0; t < 40 && patrol < 2; t++) {
+    for (let t = 0; t < 40 && patrol < 2 && !Police.stars && copCount() < 6; t++) {
       const q = Walks.random(initial ? 14 : 45, 90); if (!q) break;
       spawnPed(q.x, q.z, true); patrol++;
     }
@@ -10814,6 +10814,7 @@ const Realismo = {
     for (const p of this.poca) p.r = Math.min(p.max, p.r + dt * .12);
     Perna.update();
     this.tickFilme();
+    if ((this.purga = (this.purga || 0) - dt) < 0) { this.purga = 1.5; const cops = Game.actors.filter(a => a.team === 'cop' && !a.dead && !a.remove), lim = copCap() + 3; if (cops.length > lim) { const p = Game.player; cops.sort((a, b) => dist(b.x, b.z, p.x, p.z) - dist(a.x, a.z, p.x, p.z)); for (const a of cops.slice(0, cops.length - lim).slice(0, 6)) if (!a.car) a.remove = true; } }
     this.t -= dt; if (this.t > 0) return; this.t = .7;
     for (const a of Game.actors) {
       if (!a.dead || this.vistos.has(a) || a.car || a.inWater) continue;
