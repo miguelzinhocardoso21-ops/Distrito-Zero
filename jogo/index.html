@@ -7232,7 +7232,7 @@ Object.assign(UI, {
       voices: () => { NPC.setVoices(!NPC.voices); this.pause(); },
       clima: () => { Clima.ciclar(); this.pause(); },
       quality: () => { Main.quality = !Main.quality; R.shadows = true; Main.resize(); this.pause(); },
-      full: () => { try { const r = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (r && r.catch) r.catch(() => this.toast('Tela cheia não disponível aqui')); } catch (_) {} },
+      full: () => { try { Input.semFull = !!document.fullscreenElement; const r = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (r && r.catch) r.catch(() => this.toast('Tela cheia não disponível aqui')); } catch (_) {} },
       quit: () => { Missions.abandon(); this.close(); },
       menu: () => { Main.save(); Missions.abandon(); if (Interior.on) Interior.exit(); this.title(); }
     };
@@ -11474,7 +11474,7 @@ const Main = {
   init() {
     this.canvas = $('gl');
     if (!R.init(this.canvas)) { $('screen').hidden = false; $('screen').className = 'center'; $('screen').innerHTML = '<div class="card small"><h2>Sem suporte a 3D</h2><p>Este navegador não conseguiu iniciar o WebGL. Tente abrir em outro navegador ou aparelho.</p></div>'; return; }
-    buildCity(); Missions.init(); Vida.init(); UI.init(); Phone.init(); Radio.init(); Cobertura.init(); Fuel.init(); Scan.init(); Golpe.init(); Tune.init(); Social.init(); Rampas.init(); Wheel.init(); Interior.init(); Face.init(); UI.initScreens(); Input.init(this.canvas);
+    buildCity(); Missions.init(); Vida.init(); UI.init(); Phone.init(); Radio.init(); Cobertura.init(); Fuel.init(); Scan.init(); Golpe.init(); Tune.init(); Social.init(); Rampas.init(); Wheel.init(); Interior.init(); Face.init(); UI.initScreens(); Input.init(this.canvas); Main.autoTela();
     Input.setTouch(matchMedia('(pointer: coarse)').matches);
     addEventListener('resize', () => this.resize()); this.resize();
     document.addEventListener('visibilitychange', () => { if (document.hidden) { Input.reset(); if (Game.mode === 'play') { this.save(); UI.pause(); } Sfx.quiet(); } });
@@ -11518,6 +11518,17 @@ const Main = {
     Pop.fill(true); Nav.build(p.x, p.z); Barcos.reset(); Heist.reset(); Interior.reset(); Face.reset(); Mini.on = false; Vida.warn = {}; Phone.reset(); Golpe.reset(); Clima.reset(); Social.reset(); Boom.reset(); Socorro.reset(); Rampas.reset(); Moto.reset(); Nado.reset(); Cachorro.reset();
   },
   newGame() { S = newState(); S.garage = [{ type: 'hatch', color: '#2457b8' }]; this.setupWorld(); this.place(0, 13, 0); this.preview = .35; UI.creator(); },
+  // tela cheia automática no celular: o Chrome só aceita depois de um toque, então pega o primeiro toque (e volta a pedir se sair sem querer)
+  autoTela() {
+    const tenta = e => {
+      if (e.pointerType === 'mouse' || Input.semFull || document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+      try {
+        const r = document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+        if (r && r.then) r.then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (_) {} }).catch(() => {});
+      } catch (_) {}
+    };
+    document.addEventListener('pointerup', tenta, true);
+  },
   place(x, z, h) { const p = Game.player; p.x = p.px = x; p.z = p.pz = z; p.y = groundY(x, z); p.h = h; p.moving = 0; if (Cachorro.d) Cachorro.junto(); },
   // posa o personagem na calçada, de frente para a rua, nas telas de roupa e cabelo
   stage(id) { const q = World.places[id]; if (q) { const o = q.out || [0, q.side]; this.place(q.x + o[0] * 1.2, q.z + o[1] * 1.2, Math.atan2(o[0], o[1])); this.preview = .25; } },
