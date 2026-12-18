@@ -9264,13 +9264,13 @@ const Moto = {
 const Cachorro = {
   nome: 'Thor', d: null, scanT: 0,
   reset() {
-    const p = Game.player; this.scanT = 0;
+    const p = Game.player; this.scanT = 0; this.d = null; return;      // o cachorro foi removido do jogo
     this.d = { x: p.x, z: p.z, y: p.y, h: p.h, phase: 0, anda: 0, sit: 0, parado: 0, latindo: 0, vozT: 0, mordida: 0, cool: 0, wag: 0, festa: 0, fica: false, alvo: null, car: null, nado: false, preso: 0, casa: null, aseed: 0 };
     this.junto();
   },
   // aparece ao lado do dono (no começo, ao descer do carro ou quando ficou para trás)
   junto(atras) {
-    const d = this.d, p = Game.player;
+    const d = this.d, p = Game.player; if (!d) return;
     const modo = p.nado ? 2 : 0, lados = atras ? [PI, PI * .75, -PI * .75, PI / 2, -PI / 2] : [-PI / 2, PI / 2, PI * .75, -PI * .75, PI, 0];
     let q = null;
     for (const r of atras ? [6, 4, 2] : [1.35, 2]) { for (const l of lados) { const a = (atras ? Main.cam.yaw : p.h) + l, t = { x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r }; if (World.collide({ x: t.x, z: t.z }, .35, modo)) continue; if (!!p.nado !== Nado.molhado(t.x, t.z, !!p.nado) || World.ray(p.x, p.z, t.x, t.z, .8) < 1) continue; q = t; break; } if (q) break; }
@@ -11652,7 +11652,7 @@ const Main = {
     this.respawnKind = null; Police.clear(); Face.forget(); p.stam = 100; p.tired = false;
     Game.actors = Game.actors.filter(a => a === p || a.team !== 'cop' && !(a.team === 'gang'));
     Game.vehicles = Game.vehicles.filter(v => v.owned || !v.spec.law);
-    Pop.fill(true); this.cam.yaw = p.h; Cachorro.d.fica = false; Cachorro.d.car = null; Cachorro.junto();
+    Pop.fill(true); this.cam.yaw = p.h; if (Cachorro.d) { Cachorro.d.fica = false; Cachorro.d.car = null; Cachorro.junto(); }
   },
   newDay() {
     S.day++; Vida.newDay(); const rent = (S.houses.includes('cob') ? 700 : 0) + (S.houses.includes('casa') ? 350 : 0);
