@@ -135,6 +135,7 @@ body.touch[data-mode]:not([data-mode="play"]) #touch{display:none}
 [data-btn="action"]{width:68px;height:68px;right:calc(22px + env(safe-area-inset-right,0px));bottom:calc(132px + env(safe-area-inset-bottom,0px))}
 [data-btn="weapon"]{width:58px;height:58px;right:calc(112px + env(safe-area-inset-right,0px));bottom:calc(104px + env(safe-area-inset-bottom,0px))}
 [data-btn="aim"]{width:62px;height:62px;right:calc(200px + env(safe-area-inset-right,0px));bottom:calc(60px + env(safe-area-inset-bottom,0px));font-size:12px!important}
+[data-btn="cover"]{width:66px;height:66px;right:calc(200px + env(safe-area-inset-right,0px));bottom:calc(132px + env(safe-area-inset-bottom,0px));font-size:10px!important;border-color:rgba(120,200,255,.9)!important}
 #stick{position:absolute;left:calc(92px + env(safe-area-inset-left,0px));top:calc(100% - 100px);width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:3px solid rgba(255,255,255,.45);background:rgba(12,15,22,.28);opacity:.6;display:flex;align-items:center;justify-content:center}
 #stick.show{opacity:1}
 #stick i{width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.8)}
@@ -216,6 +217,7 @@ dt{font-weight:800;color:var(--gold)}dd{margin:0}
  [data-btn="action"]{width:62px;height:62px;right:calc(22px + env(safe-area-inset-right,0px));bottom:calc(108px + env(safe-area-inset-bottom,0px))}
  [data-btn="weapon"]{width:52px;height:52px;right:calc(102px + env(safe-area-inset-right,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px))}
  [data-btn="aim"]{width:56px;height:56px;right:calc(184px + env(safe-area-inset-right,0px));bottom:calc(40px + env(safe-area-inset-bottom,0px))}
+ [data-btn="cover"]{width:58px;height:58px;right:calc(184px + env(safe-area-inset-right,0px));bottom:calc(104px + env(safe-area-inset-bottom,0px))}
  #banner{top:20%;padding:8px 16px}
  .card{padding:10px 14px;gap:6px}
 }
@@ -267,6 +269,7 @@ dt{font-weight:800;color:var(--gold)}dd{margin:0}
     <button data-btn="action">AÇÃO</button>
     <button data-btn="weapon">ARMA</button>
     <button data-btn="aim">MIRAR</button>
+    <button data-btn="cover">COBERTURA</button>
     <button data-btn="nitro">NITRO</button>
   </div>
   <div id="screen" hidden></div>
@@ -2277,7 +2280,7 @@ function drawActor(a, detail) {
   if (a.rag) { const r = a.rag; Object.assign(p, { rag: r, fall: 0, roll: 0, weapon: null, elbowR: 0, elbowL: 0, armR: r.l[0], armL: r.l[1], spread: .35, twist: 0, amt: 0, lean: 0, bend: 0, stance: 0, headX: r.head ? -.75 : 0, headY: 0, bank: 0, lunge: 0, sway: 0 }); }
   if (a.sitting) Object.assign(p, { sit: true, amt: 0, armR: -.55, armL: -.55, elbowR: .7, elbowL: .7, spread: .08, weapon: null, back: null, hip: null, headY: 0, lean: 0, bend: 0 });
   if (a.lying) Object.assign(p, { fall: 1, amt: 0, armR: .05, armL: .05, elbowR: .1, elbowL: .1, spread: .12, twist: 0, lean: 0, bend: 0, stance: 0, headX: 0, headY: Math.sin(Game.t * .7) * .1, weapon: null, back: null, hip: null });
-  extraPose(a, p); Social.pose(a, p); Socorro.pose(a, p); Cachorro.pose(a, p); Academia.pose(a, p); Cozinha.pose(a, p); Scan.pose(a, p); Rotina.pose(a, p); Fofoca.pose(a, p); Realismo.pose(a, p); Bebado.pose(a, p); smoothPose(a, p); Nado.pose(a, p);
+  extraPose(a, p); Social.pose(a, p); Socorro.pose(a, p); Cachorro.pose(a, p); Academia.pose(a, p); Cozinha.pose(a, p); Scan.pose(a, p); Rotina.pose(a, p); Fofoca.pose(a, p); Realismo.pose(a, p); Bebado.pose(a, p); Cobertura.pose(a, p); smoothPose(a, p); Nado.pose(a, p);
   drawHumanoid(a.look, a.x, a.y, a.z, a.h, a.scale, p, a.flash > 0, detail);
 }
 
@@ -3775,6 +3778,7 @@ function damageActor(t, dmg, by, o = {}) {
   if (player) {
     if (t.roll > .1 && o.type !== 'explosion') return false;
     if (Combat.god) return false;
+    dmg *= Cobertura.reduz(t, by, o);
     if (t.armor > 0 && o.type !== 'car') { const k = Math.min(t.armor, dmg * .75); t.armor -= k; dmg -= k; }
     Game.shake = Math.max(Game.shake, Math.min(.55, dmg / 40)); Sfx.play('hurt', .8); UI.hurt(dmg); t.lastHurt = Game.t;
   } else if (t.down > .25 && o.type === 'melee') dmg *= .6;
@@ -11222,6 +11226,94 @@ const Decor = {
     if (o.plant) { o.plant(M * (hw - .7), 1.0); if (h(6, 2)) o.plant(M * -(hw - .6), D - 1.0); }
   }
 };
+// ===== Cobertura: agachar atrás de parede ou carro, espiar de lado e atirar (movimento gravado pelo jogador) =====
+const Cobertura = {
+  on: false, c: null, peek: 0, saiT: 0, dispT: 0, disp: null, el: null,
+  init() {
+    this.el = document.querySelector('[data-btn="cover"]');
+    if (this.el) this.el.style.display = 'none';
+  },
+  // procura uma parede larga ou um carro bem perto do jogador
+  achar(p) {
+    let best = null;
+    const t = { x: p.x, z: p.z }, hit = World.collide(t, 1.15);
+    if (hit && Math.hypot(t.x - p.x, t.z - p.z) > .02 && Math.abs(p.x) < BOUND - 3 && Math.abs(p.z) < BOUND - 3) {
+      const nx = hit.x, nz = hit.z, tx = -nz, tz = nx; let largo = 0;
+      for (const off of [-1.3, 1.3]) {
+        const q = { x: p.x + tx * off, z: p.z + tz * off }, h = World.collide(q, 1.15);
+        if (h && h.x * nx + h.z * nz > .8) largo++;
+      }
+      if (largo >= 1) best = { nx, nz, ax: t.x - nx * 1.15 + nx * .62, az: t.z - nz * 1.15 + nz * .62, gap: Math.hypot(t.x - p.x, t.z - p.z), tipo: 'parede' };
+    }
+    for (const v of Game.vehicles) {
+      if (v === p.car || v.spec.bike || v.dead) continue;
+      for (const c of v.circles()) {
+        const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), gap = d - c.r;
+        if (d < .01 || gap > 1.15 || (best && gap > best.gap)) continue;
+        const nx = dx / d, nz = dz / d;
+        best = { nx, nz, ax: c.x + nx * (c.r + .62), az: c.z + nz * (c.r + .62), gap, tipo: 'carro', v };
+      }
+    }
+    return best;
+  },
+  livre(p) { return Game.mode === 'play' && !Interior.on && !p.car && !p.dead && p.down <= 0 && !p.nado && !p.seq && !p.pulo && p.roll <= 0; },
+  entrar(p) {
+    const c = this.achar(p); if (!c) { UI.toast('Chegue perto de uma parede ou carro', 'bad'); return; }
+    this.c = c; this.on = true; this.peek = 0; this.saiT = 0; c.side = 1; c.k = 0;
+    const cam = Main.cam; c.side = (Math.sin(cam.yaw) * -c.nz + Math.cos(cam.yaw) * c.nx) >= 0 ? 1 : -1;
+    UI.toast('Em cobertura: segure MIRAR ou ATIRAR para espiar', 'good');
+  },
+  sair() { this.on = false; this.c = null; this.peek = 0; },
+  toggle(H, p) {
+    if (!(H.T_cover || H.KeyV)) return;
+    if (this.on) this.sair(); else if (this.livre(p)) this.entrar(p);
+  },
+  atira() { return !this.on || this.peek > .6; },
+  controle(dt, mv, cam) {
+    const p = Game.player, c = this.c, K = Input.keys, H = Input.hits;
+    if (!c || !this.livre(p) && !p.seq) { if (!c || p.dead || p.car || Game.mode !== 'play') return this.sair(); }
+    const tx = -c.nz, tz = c.nx;
+    const firing = Input.attack || K.KeyJ || Input.btn.attack || H.Attack || H.T_attack;
+    const gun = !WEAPONS[p.weapon].melee;
+    const quer = gun && (firing || Main.ads);
+    this.peek = lerp(this.peek, quer ? 1 : 0, 1 - Math.exp(-(quer ? 11 : 8) * dt));
+    // o lado da espiada segue para onde a câmera olha (só enquanto está escondido)
+    if (this.peek < .15) c.side = (Math.sin(cam.yaw) * tx + Math.cos(cam.yaw) * tz) >= 0 ? 1 : -1;
+    const e = smooth01(clamp(this.peek, 0, 1)), off = .95 * e * c.side;
+    const gx = c.ax + tx * off, gz = c.az + tz * off, k = 1 - Math.exp(-13 * dt), q = { x: lerp(p.x, gx, k), z: lerp(p.z, gz, k) };
+    World.collide(q, .45);
+    p.x = p.px = q.x; p.z = p.pz = q.z; p.vx = p.vz = 0; p.moving = 0;
+    if (this.peek > .3) { p.aim = Math.max(p.aim, .35); p.h += clamp(angDiff(cam.yaw, p.h), -dt * 14, dt * 14); if (gun) Main.ads = true; }
+    else p.h += clamp(angDiff(Math.atan2(tx * c.side, tz * c.side), p.h), -dt * 9, dt * 9);
+    // sair: empurrar o direcional para longe da parede, esquivar ou correr
+    const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), dx = fx * mv.y - fz * mv.x, dz = fz * mv.y + fx * mv.x, l = Math.hypot(dx, dz);
+    if (mv.mag > .55 && l > 0 && (dx * c.nx + dz * c.nz) / l > .65) { this.saiT += dt; if (this.saiT > .28) this.sair(); } else this.saiT = 0;
+    if (H.Space || H.T_dodge) this.sair();
+  },
+  // escondido: bala vinda do outro lado da cobertura quase não pega
+  reduz(t, by, o) {
+    if (!this.on || t !== Game.player || !by || o.type !== 'bullet') return 1;
+    const c = this.c; if (!c) return 1;
+    const lado = (by.x - t.x) * -c.nx + (by.z - t.z) * -c.nz;
+    return this.peek > .5 ? 1 : lado > 0 ? .15 : .75;
+  },
+  pose(a, p) {
+    if (a !== Game.player || !this.on || !this.c) return;
+    const e = smooth01(clamp(this.peek, 0, 1)), s = this.c.side, T = Game.t, rf = Math.sin(T * 2.2) * .02;
+    const hide = { armR: -1.7, armL: -1.5, elbowR: 2.05, elbowL: 2.15, spread: -.32, twist: -.18 * s, lean: -.06, headX: .12, headY: .45 * s, bend: .98, stance: 1 };
+    for (const k in hide) { const v = hide[k] + (k === 'headX' ? rf : 0); p[k] = a.aim > 0 && e > .02 ? lerp(v, p[k], e) : v; }
+    p.bend = lerp(.98, .62, e); p.amt = 0; p.sway = 0; p.sit = false;
+    if (e > .02 && a.aim > 0) p.twist = lerp(p.twist, .0, e);
+    p.cover = true;
+  },
+  update(dt) {
+    const p = Game.player; if (!p || !this.el) return;
+    if (this.on && (!this.livre(p) && (p.dead || p.car || p.down > 0 || Game.mode !== 'play'))) this.sair();
+    if (this.on && p.car) this.sair();
+    this.dispT -= dt;
+    if (this.dispT <= 0) { this.dispT = .2; this.disp = this.on || (this.livre(p) && !!this.achar(p)); this.el.style.display = this.disp ? '' : 'none'; this.el.textContent = this.on ? 'SAIR' : 'COBERTURA'; }
+  }
+};
 // ===== Modo Livre (cheats): poderes, dinheiro, armas, teleporte e carros =====
 const Livre = {
   OPCOES: [['vida', 'Vida infinita'], ['stam', 'Fôlego infinito'], ['dinheiro', 'Dinheiro infinito'], ['municao', 'Munição infinita'], ['policia', 'Sem polícia'], ['gas', 'Gasolina infinita'], ['carro', 'Carro indestrutível'], ['super', 'Super velocidade']],
@@ -11382,7 +11474,7 @@ const Main = {
   init() {
     this.canvas = $('gl');
     if (!R.init(this.canvas)) { $('screen').hidden = false; $('screen').className = 'center'; $('screen').innerHTML = '<div class="card small"><h2>Sem suporte a 3D</h2><p>Este navegador não conseguiu iniciar o WebGL. Tente abrir em outro navegador ou aparelho.</p></div>'; return; }
-    buildCity(); Missions.init(); Vida.init(); UI.init(); Phone.init(); Radio.init(); Fuel.init(); Scan.init(); Golpe.init(); Tune.init(); Social.init(); Rampas.init(); Wheel.init(); Interior.init(); Face.init(); UI.initScreens(); Input.init(this.canvas);
+    buildCity(); Missions.init(); Vida.init(); UI.init(); Phone.init(); Radio.init(); Cobertura.init(); Fuel.init(); Scan.init(); Golpe.init(); Tune.init(); Social.init(); Rampas.init(); Wheel.init(); Interior.init(); Face.init(); UI.initScreens(); Input.init(this.canvas);
     Input.setTouch(matchMedia('(pointer: coarse)').matches);
     addEventListener('resize', () => this.resize()); this.resize();
     document.addEventListener('visibilitychange', () => { if (document.hidden) { Input.reset(); if (Game.mode === 'play') { this.save(); UI.pause(); } Sfx.quiet(); } });
@@ -11598,7 +11690,7 @@ const Main = {
     if (H.KeyR) Combat.reload();
     if (p.dead) return;
     const mv = Input.move(), fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw);
-    Bebado.mexe(mv);
+    Bebado.mexe(mv); Cobertura.toggle(H, p);
     const firing = Input.attack || H.Attack || K.KeyJ || Input.btn.attack || H.T_attack;
     if (p.car) {
       const v = p.car;
@@ -11608,6 +11700,7 @@ const Main = {
       if (H.KeyH) { Sfx.play('horn'); NPC.horn(); }
       if (H.KeyN) Radio.troca();
     } else if (p.nado) Nado.controle(dt, mv, fx, fz);
+    else if (p.down <= 0 && !p.seq && Cobertura.on) Cobertura.controle(dt, mv, cam);
     else if (p.down <= 0 && !p.seq) {
       let dx = fx * mv.y - fz * mv.x, dz = fz * mv.y + fx * mv.x; const l = Math.hypot(dx, dz); if (l > 0) { dx /= l; dz /= l; }
       if (H.Space || H.T_dodge) Combat.roll(mv.mag > .15 ? dx : 0, mv.mag > .15 ? dz : 0);
@@ -11625,7 +11718,7 @@ const Main = {
     }
     if (firing && Missions.cur && Missions.cur.def.melee && !WEAPONS[p.weapon].melee) Combat.select('punho');
     if (!firing) p.held = false;
-    if (firing && p.roll <= 0 && !p.nado && !Scan.on) Combat.attack(cam);
+    if (firing && p.roll <= 0 && !p.nado && !Scan.on && Cobertura.atira()) Combat.attack(cam);
   },
   update(dt) {
     Clima.update(dt);
@@ -11637,7 +11730,7 @@ const Main = {
     if (Game.mode !== 'play' || Interior.on) return;     // entrou numa loja: a rua para aqui
     if (Game.hitStop > 0) { Game.hitStop -= dt; dt *= .15; }
     else if (Rampas.lento()) dt *= .38;      // câmera lenta durante o salto
-    Pop.update(dt); updateAI(dt); NPC.update(dt); Bairro.update(dt); Bandidos.update(dt); Fofoca.update(dt); Vigia.update(dt); Disfarce.update(dt); Serial.update(); Realismo.update(dt); Provas.update(dt); Fuel.update(dt); Livre.update(); Mala.update(); Bebado.update(dt); Radio.update(dt); Despacho.update(dt);
+    Pop.update(dt); updateAI(dt); NPC.update(dt); Bairro.update(dt); Bandidos.update(dt); Fofoca.update(dt); Vigia.update(dt); Disfarce.update(dt); Serial.update(); Realismo.update(dt); Provas.update(dt); Fuel.update(dt); Livre.update(); Mala.update(); Bebado.update(dt); Radio.update(dt); Despacho.update(dt); Cobertura.update(dt);
     Barcos.update(dt); Heist.update(dt);
     for (const v of Game.vehicles) updateVehicle(v, dt);
     collideVehicles();
