@@ -842,7 +842,8 @@ const Signs = {
   }
 };
 
-function buildCity() {
+function buildCity() { MeshBuilder.round = true; try { return buildCity0(); } finally { MeshBuilder.round = false; } }
+function buildCity0() {
   Signs.make([
     ['home', 'QUITINETE', '#2b4c63', '#ffe9a8'], ['apto', 'EDIFÍCIO AURORA', '#5b2f4a', '#ffd9ec'],
     ['cob', 'TORRE IMPERIAL', '#14202e', '#e8c56a'], ['guns', 'ARMAS & CIA', '#1d2418', '#ff8a3c'],
@@ -970,15 +971,16 @@ function buildCity() {
   // palmeira: tronco curvado e folhas caídas
   function palm(x, z, k = 1) {
     const a = rv(0, TAU), bend = rv(.3, 1.3) * k, H = rv(5.4, 7.4) * k, bx = Math.cos(a) * bend, bz = Math.sin(a) * bend;
-    for (let i = 0; i < 4; i++) {                       // só as 4 faces de fora (menos peso no celular)
-      const t = i / 4, ox = x + bx * t * t, oz = z + bz * t * t, w = (.25 - .1 * t) * Math.max(.8, k), y = t * H, th = H / 4 + .06, col = hex(i % 2 ? '#a07a60' : '#876450');
+    for (let i = 0; i < 8; i++) {
+      const t = i / 8, ox = x + bx * t * t, oz = z + bz * t * t, w = (.25 - .1 * t) * Math.max(.8, k), y = t * H, th = H / 8 + .05, col = hex(i % 2 ? '#a88466' : '#8f6b52');
       mb.wall('n', ox, y, oz - w, w * 2, th, col); mb.wall('s', ox, y, oz + w, w * 2, th, col); mb.wall('w', ox - w, y, oz, w * 2, th, col); mb.wall('e', ox + w, y, oz, w * 2, th, col);
     }
     const tx = x + bx, tz = z + bz;
     mb.box(tx - .36 * k, H - .45 * k, tz - .36 * k, tx + .36 * k, H + .15, tz + .36 * k, hex('#6e5030'), 0, false);
     const green = [hex('#2f8f4e'), hex('#3aa455'), hex('#25804f')][(rng2() * 3) | 0];
-    for (let f = 0; f < 7; f++) {
-      const d = f / 7 * TAU + rv(-.25, .25), cs = Math.cos(d), sn = Math.sin(d), len = rv(2.6, 3.7) * k, rise = rv(.4, 1.6) * k, g = shade(green, rv(.85, 1.2));
+    for (const [cxk, czk] of [[.2, .1], [-.2, .15], [.05, -.22]]) mb.box(tx + cxk * k - .13, H - .55 * k, tz + czk * k - .13, tx + cxk * k + .13, H - .28 * k, tz + czk * k + .13, hex('#5b3d22'), 0, false);
+    for (let f = 0; f < 10; f++) {
+      const d = f / 10 * TAU + rv(-.25, .25), cs = Math.cos(d), sn = Math.sin(d), len = rv(2.6, 3.7) * k, rise = rv(.4, 1.6) * k, g = shade(green, rv(.85, 1.2));
       const pts = [[0, .14], [.5, .72], [1, .03]].map(([s, w]) => {
         const px = tx + cs * len * s, pz = tz + sn * len * s, py = H + rise * 3.2 * s * (1 - s) - s * s * len * .42, hw = w * k;
         return [[px + sn * hw, py, pz - cs * hw], [px - sn * hw, py, pz + cs * hw]];
@@ -1979,21 +1981,15 @@ function drawHumanoid0(L, x, y, z, h, s, p, flash, detail) {
   // cabeça
   G.push(); if (p.headX || p.headY) { G.t(0, 1.76, 0); G.ry(p.headY || 0); G.rx(p.headX || 0); G.t(0, -1.76, 0); }
   G.cube(0, 1.79, 0, .17, .15, .17, skin, em);
-  G.cube(0, 2.08, 0, .41, .36, .43, skin, em);
-  G.cube(0, 1.9, .015, .32, .15, .39, skin, em);
+  G.cube(0, 2.04, 0, .44, .44, .43, skin, em);
   if (detail) {
     Roupa.rosto(L, c, em, skin, dark, detail);
     const iris = c(L.eye || '#3b2a1e');
     for (const e of [-1, 1]) {
-      G.cube(e * .1, 2.07, .218, .075, .075, .015, iris, em); G.cube(e * .1, 2.07, .222, .036, .04, .012, dark, em); G.cube(e * .095, 2.09, .226, .02, .02, .01, c('#ffffff'), 1);
-      G.cube(e * .1, 2.145, .218, L.fem ? .125 : .14, L.fem ? .026 : .04, .015, hc, em);
-      if (L.fem) G.cube(e * .1, 2.11, .219, .13, .018, .014, dark, em);
-      if (L.fem) G.cube(e * .15, 1.99, .216, .08, .05, .01, c(shadeHex('#e0807a', 1)), em);
-      G.cube(e * .045, 1.965, .222, .03, .09, .035, skin, em);
+      G.cube(e * .1, 2.07, .218, .06, .055, .015, iris, em); G.cube(e * .1, 2.07, .222, .03, .035, .012, dark, em);
+      G.cube(e * .1, 2.13, .218, L.fem ? .11 : .12, L.fem ? .022 : .032, .015, hc, em);
     }
-    G.cube(0, 1.945, .218, .15, L.fem ? .03 : .022, .012, c(L.fem ? '#c23c5a' : '#7a4038'), em);
-    G.cube(0, 1.915, .216, .12, L.fem ? .03 : .026, .012, c(L.fem ? '#d9506e' : '#9a5a50'), em);
-    G.cube(0, 1.84, .2, .12, .03, .03, skin, em);
+    G.cube(0, 1.915, .218, .12, L.fem ? .035 : .026, .012, c(L.fem ? '#c23c5a' : '#8a4a42'), em);
     if (L.beard === 'barba') { G.cube(0, 1.86, .19, .45, .09, .09, hc, em); G.cube(-.2, 1.93, .12, .06, .2, .2, hc, em); G.cube(.2, 1.93, .12, .06, .2, .2, hc, em); }
     if (L.beard === 'cavanhaque') { G.cube(0, 1.85, .21, .18, .09, .05, hc, em); G.cube(0, 1.955, .222, .2, .03, .015, hc, em); }
     if (L.glasses === 'escuros') { for (const e of [-1, 1]) G.cube(e * .11, 2.07, .235, .17, .1, .02, dark, em); G.cube(0, 2.09, .235, .08, .025, .02, dark, em); }
@@ -11067,9 +11063,8 @@ const Roupa = {
     if (this.tem(L, 'bolsa')) { G.push(); G.t(0, 1.52, .02); G.rz(.72); G.cube(0, 0, .21, .05, .9, .02, c('#2a2218'), em); G.pop(); G.cube(.46, .9, .12, .12, .28, .3, c('#4a3524'), em); }
   },
   rosto(L, c, em, skin, dark, detail) {
-    for (const e of [-1, 1]) { G.cube(e * .1, 2.07, .2165, .11, .08, .008, c('#f2f2ee'), em); G.cube(e * .225, 2.03, 0, .035, .1, .07, skin, em); }
-    G.cube(0, 1.995, .237, .085, .12, .075, c(shadeHex(typeof L.skin === 'string' ? L.skin : '#c8946a', .9)), em);
-    G.cube(0, 1.95, .262, .11, .04, .04, c(shadeHex(typeof L.skin === 'string' ? L.skin : '#c8946a', .82)), em);
+    for (const e of [-1, 1]) { G.cube(e * .1, 2.07, .2165, .1, .07, .008, c('#f2f2ee'), em); G.cube(e * .225, 2.03, 0, .035, .1, .07, skin, em); }
+    G.cube(0, 1.99, .234, .06, .09, .045, c(shadeHex(typeof L.skin === 'string' ? L.skin : '#c8946a', .92)), em);
     if (L.velho) for (const e of [-1, 1]) G.cube(e * .1, 2.0, .219, .1, .015, .008, c('#00000030'.slice(0, 7)), 0);
     if (this.tem(L, 'brinco')) for (const e of [-1, 1]) G.cube(e * .24, 1.96, 0, .03, .06, .03, c('#e0c050'), em);
     if (this.tem(L, 'fone')) { for (const e of [-1, 1]) G.cube(e * .255, 2.04, 0, .07, .2, .2, c('#17191d'), em); G.cube(0, 2.27, 0, .5, .04, .1, c('#17191d'), em); }
