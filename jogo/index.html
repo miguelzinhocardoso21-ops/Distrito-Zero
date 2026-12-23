@@ -355,6 +355,44 @@ class MeshBuilder {
   }
 }
 
+
+// membro humano: prisma de seção arredondada que afina para baixo (kx,kz = razão embaixo/em cima), com barriga (b) e quinas mais ou menos redondas (e)
+const LIMBS = {
+  cache: {},
+  coxa: [.72, .78, .04, 2.6], canela: [.55, .62, .16, 2.6], braco: [.78, .8, .08, 2.5], antebraco: [.66, .7, .1, 2.5],
+  pescoco: [.95, .95, 0, 2.2], peito: [.8, .82, 0, 3.6], cintura: [.92, .9, 0, 3.2], bola: [.9, .9, 0, 2.0], mao: [.8, .7, .0, 2.8],
+  cabeca: [.84, 1, 0, 3.4], cabecaf: [.8, 1, 0, 3.2]
+};
+function limbMesh(kx, kz, b, e, seg = 10) {
+  const mb = new MeshBuilder(), W = [1, 1, 1];
+  const prof = [[.5, .52], [.43, .94], [.1, 1 + b * .6], [-.2, 1 + b * .5], [-.43, 1], [-.5, .5]];     // [altura, escala]; escala 1 = raio cheio
+  const sq = (a) => { const c = Math.cos(a), s = Math.sin(a); return [Math.sign(c) * Math.pow(Math.abs(c), 2 / e), Math.sign(s) * Math.pow(Math.abs(s), 2 / e)]; };
+  const nz = (a) => { const [x, z] = sq(a); const nx = Math.sign(x) * Math.pow(Math.abs(x), e - 1), nzz = Math.sign(z) * Math.pow(Math.abs(z), e - 1), l = Math.hypot(nx, nzz) || 1; return [nx / l, nzz / l]; };
+  const rad = (y, sc) => { const t = (.5 - y); return [.5 * sc * lerp(1, kx, t), .5 * sc * lerp(1, kz, t)]; };
+  for (let i = 0; i < prof.length - 1; i++) {
+    const [y0, s0] = prof[i], [y1, s1] = prof[i + 1];
+    const [rx0, rz0] = rad(y0, s0), [rx1, rz1] = rad(y1, s1), dy = y0 - y1;
+    for (let j = 0; j < seg; j++) {
+      const a0 = TAU * (j + 1) / seg, a1 = TAU * j / seg;     // sentido horário visto de cima: face de fora para quem olha
+      const P = (a, rx, rz, y) => { const q = sq(a); return [q[0] * rx, y, q[1] * rz]; };
+      const N = (a, rx0_, rx1_, rz0_, rz1_) => { const n = nz(a), dr = ((rx1_ - rx0_) * Math.abs(n[0]) + (rz1_ - rz0_) * Math.abs(n[1])); const v = [n[0] * dy, dr, n[1] * dy], l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+      const n0 = N(a0, rx0, rx1, rz0, rz1), n1 = N(a1, rx0, rx1, rz0, rz1);
+      const A = P(a0, rx1, rz1, y1), B = P(a1, rx1, rz1, y1), C = P(a1, rx0, rz0, y0), D = P(a0, rx0, rz0, y0);
+      for (const [pt, n] of [[A, n0], [B, n1], [C, n1], [A, n0], [C, n1], [D, n0]]) mb.vert(pt, n, W, 0, -1, -1);
+    }
+  }
+  const cap = (y, sc, up) => {
+    const [rx, rz] = rad(y, sc), n = [0, up ? 1 : -1, 0];
+    for (let j = 0; j < seg; j++) {
+      const qa = sq(TAU * j / seg), qb = sq(TAU * (j + 1) / seg), pa = [qa[0] * rx, y, qa[1] * rz], pb = [qb[0] * rx, y, qb[1] * rz];
+      const t = up ? [[0, y, 0], pb, pa] : [[0, y, 0], pa, pb];
+      for (const v of t) mb.vert(v, n, W, 0, -1, -1);
+    }
+  };
+  cap(.5, .52, true); cap(-.5, .5, false);
+  return mb;
+}
+
 // caixa com quinas chanfradas e normais suavizadas: tira o aspecto de "bloco" sem mudar o estilo
 function bevelBox(mb, x0, y0, z0, x1, y1, z1, col, em, e) {
   const lo = [x0, y0, z0], hi = [x1, y1, z1], N = (a, s) => { const n = [0, 0, 0]; n[a] = s; return n; };
@@ -662,6 +700,11 @@ const G = {
     return o;
   },
   soft: false,
+  limb(x, y, z, sx, sy, sz, col, em = 0, kind = 'coxa') {
+    const spec = LIMBS[kind] || LIMBS.coxa; let m = LIMBS.cache[kind];
+    if (!m) m = LIMBS.cache[kind] = R.mesh(limbMesh(spec[0], spec[1], spec[2], spec[3]));
+    R.draw(m, this.local(x, y, z, sx, sy, sz), col, em, 1);
+  },
   cube(x, y, z, sx, sy, sz, col, em = 0) { R.draw(this.soft ? R.rcube : R.cube, this.local(x, y, z, sx, sy, sz), col, em, 1); },
   glass(x, y, z, sx, sy, sz, col, alpha, additive = false, em = 1) { R.later(R.cube, this.local(x, y, z, sx, sy, sz), col, em, alpha, additive); },
   disc(x, y, z, r, col, alpha, additive = false) { R.later(R.discMesh, this.local(x, y, z, r, 1, r), col, 1, alpha, additive); }
@@ -1943,9 +1986,9 @@ function drawHumanoid0(L, x, y, z, h, s, p, flash, detail) {
     }
     G.push(); G.t(side * .165, .95, 0); if (swing) G.rz(side * swing * .8);
     G.rx(p.rag ? p.rag.l[side < 0 ? 2 : 3] : swing ? -1.4 * swing : p.sit ? -1.35 : kick ? p.kickHip : l.hip);
-    G.cube(0, -.22, 0, .25, .48, .28, L.skirt ? skin : pants, em);
+    G.limb(0, -.22, 0, .28, .5, .3, L.skirt ? skin : pants, em, 'coxa');
     G.t(0, -.45, 0); G.rx(p.rag || p.sit && !swing ? 0 : swing ? .9 * swing : kick ? p.kickKnee : l.knee);
-    G.cube(0, -.2, -.004, .21, .44, .245, L.skirt || L.bermuda ? skin : pants, em);
+    G.limb(0, -.2, -.004, .23, .46, .26, L.skirt || L.bermuda ? skin : pants, em, 'canela');
     G.cube(0, -.43, .05, .26, .15, .4, shoes, em);
     if (detail) Roupa.perna(L, c, em, pants, shoes, side);
     G.pop();
@@ -1963,8 +2006,8 @@ function drawHumanoid0(L, x, y, z, h, s, p, flash, detail) {
   if (L.skirt && !p.noLegs) { if (p.sit) G.cube(0, .93, .18, .66, .24, .62, pants, em); else { G.cube(0, .88, 0, .67, .22, .43, pants, em); G.cube(0, .72, 0, .72, .16, .48, pants, em); } }
   const slim = L.fem ? .87 : 1;
   const st = L.top, bare = st === 'regata', long = st === 'moletom' || st === 'jaqueta' || st === 'terno' || st === 'uniforme' || st === 'camo';
-  G.cube(0, 1.14, 0, .56 * slim * slim, .38, .34, bare ? top : c(shadeHex(L.topColor, .92)), em);
-  G.cube(0, 1.52, 0, (bare ? .58 : .7) * slim, .42, .4, top, em);
+  G.limb(0, 1.14, 0, .58 * slim * slim, .4, .35, bare ? top : c(shadeHex(L.topColor, .92)), em, 'cintura');
+  G.limb(0, 1.52, 0, (bare ? .6 : .74) * slim, .44, .42, top, em, 'peito');
   if (bare) for (const side of [-1, 1]) G.cube(side * .34 * slim, 1.64, 0, .12, .2, .36, skin, em);
   G.cube(0, .97, 0, .63 * slim, .09, .37, dark, em);
   if (detail) {
@@ -1983,8 +2026,8 @@ function drawHumanoid0(L, x, y, z, h, s, p, flash, detail) {
   if (p.umbrella) { G.push(); drawUmbrella(p.umbrella, em); G.pop(); }
   // cabeça
   G.push(); if (p.headX || p.headY) { G.t(0, 1.76, 0); G.ry(p.headY || 0); G.rx(p.headX || 0); G.t(0, -1.76, 0); }
-  G.cube(0, 1.79, 0, .17, .15, .17, skin, em);
-  G.cube(0, 2.04, 0, .44, .44, .43, skin, em);
+  G.limb(0, 1.8, 0, .17, .2, .18, skin, em, 'pescoco');
+  G.limb(0, 2.04, 0, .44, .44, .43, skin, em, L.fem ? 'cabecaf' : 'cabeca');
   if (detail) {
     Roupa.rosto(L, c, em, skin, dark, detail);
     const iris = c(L.eye || '#3b2a1e');
@@ -2022,11 +2065,11 @@ function drawHumanoid0(L, x, y, z, h, s, p, flash, detail) {
   // braços
   for (const side of [-1, 1]) {
     G.push(); G.t(side * (L.fem ? .41 : .46), 1.66, 0); G.rx(side < 0 ? p.armR : p.armL); G.rz(side * p.spread);
-    G.cube(0, -.17, 0, .21, .42, .25, bare ? skin : top, em);
+    G.limb(0, 0, 0, .27, .27, .27, bare ? skin : top, em, 'bola'); G.limb(0, -.18, 0, .23, .46, .26, bare ? skin : top, em, 'braco');
     const elbow = (side < 0 ? p.elbowR : p.elbowL) || 0;
     if (elbow) { G.t(0, -.37, 0); G.rx(-elbow); G.t(0, .37, 0); }
-    G.cube(0, -.52, 0, .175, .32, .21, long ? top : skin, em);
-    G.cube(0, -.75, 0, .16, .17, .18, skin, em);
+    G.limb(0, -.53, 0, .19, .34, .22, long ? top : skin, em, 'antebraco');
+    G.limb(0, -.76, 0, .15, .19, .13, skin, em, 'mao');
     if (detail && side > 0) Roupa.pulso(L, c, em);
     if (side < 0 && p.weapon && p.weapon !== 'punho') drawHeldWeapon(p.weapon, c);
     G.pop();
@@ -2280,7 +2323,7 @@ function drawActor(a, detail) {
   if (a.rag) { const r = a.rag; Object.assign(p, { rag: r, fall: 0, roll: 0, weapon: null, elbowR: 0, elbowL: 0, armR: r.l[0], armL: r.l[1], spread: .35, twist: 0, amt: 0, lean: 0, bend: 0, stance: 0, headX: r.head ? -.75 : 0, headY: 0, bank: 0, lunge: 0, sway: 0 }); }
   if (a.sitting) Object.assign(p, { sit: true, amt: 0, armR: -.55, armL: -.55, elbowR: .7, elbowL: .7, spread: .08, weapon: null, back: null, hip: null, headY: 0, lean: 0, bend: 0 });
   if (a.lying) Object.assign(p, { fall: 1, amt: 0, armR: .05, armL: .05, elbowR: .1, elbowL: .1, spread: .12, twist: 0, lean: 0, bend: 0, stance: 0, headX: 0, headY: Math.sin(Game.t * .7) * .1, weapon: null, back: null, hip: null });
-  extraPose(a, p); Social.pose(a, p); Socorro.pose(a, p); Cachorro.pose(a, p); Academia.pose(a, p); Cozinha.pose(a, p); Scan.pose(a, p); Rotina.pose(a, p); Fofoca.pose(a, p); Realismo.pose(a, p); Bebado.pose(a, p); Cobertura.pose(a, p); smoothPose(a, p); Nado.pose(a, p);
+  extraPose(a, p); Humano.pose(a, p); Social.pose(a, p); Socorro.pose(a, p); Cachorro.pose(a, p); Academia.pose(a, p); Cozinha.pose(a, p); Scan.pose(a, p); Rotina.pose(a, p); Fofoca.pose(a, p); Realismo.pose(a, p); Bebado.pose(a, p); Cobertura.pose(a, p); smoothPose(a, p); Nado.pose(a, p);
   drawHumanoid(a.look, a.x, a.y, a.z, a.h, a.scale, p, a.flash > 0, detail);
 }
 
@@ -11224,6 +11267,36 @@ const Decor = {
     // luminária de chão e vaso extra
     if (h(5, 2)) { E(-1.2, 0, D - .7, .07, 1.7, .07, '#2a2a30'); E(-1.2, 1.7, D - .7, .42, .32, .42, '#fff0c0', 1); }
     if (o.plant) { o.plant(M * (hw - .7), 1.0); if (h(6, 2)) o.plant(M * -(hw - .6), D - 1.0); }
+  }
+};
+// ===== Movimento mais humano: cotovelos soltos, peso que muda de lado, cabeça que olha em volta, passada com ombros =====
+const Humano = {
+  pose(a, p) {
+    if (a.dead || a.fall > .3 || p.sit || a.roll > 0 || a.car || a.seq || p.rag || a.aim > 0 || a.atk > 0 || a.windup > 0 || a.reloadT > 0 || a.swapT > 0) return;
+    const T = (a.animT || 0) + (a.aseed || 0), amt = p.amt || 0, run = p.run || 0, still = clamp(1 - a.moving / 1.2, 0, 1);
+    // cotovelos: braço nunca fica reto como um poste; dobra mais quando vem para a frente
+    if (!p.elbowR && !p.elbowL && p.armR !== undefined && !p.umbrella && (!p.weapon || p.weapon === 'punho')) {
+      const fr = Math.max(0, -p.armR), fl = Math.max(0, -p.armL);
+      p.elbowR = .16 + fr * .55 + run * 1.15 * amt + (1 - amt) * .06 * Math.sin(T * 1.3);
+      p.elbowL = .16 + fl * .55 + run * 1.15 * amt + (1 - amt) * .06 * Math.sin(T * 1.1 + 1);
+      p.spread += .02 + still * .015;
+    }
+    // parado: peso passa de uma perna para a outra, ombros acompanham e a cabeça olha em volta devagar
+    if (still > 0 && !p.stance && !p.bend) {
+      const w = Math.sin(T * .55) * still;
+      p.sway = (p.sway || 0) + w * .8; p.twist = (p.twist || 0) + Math.sin(T * .33) * .05 * still;
+      if (!p.headY) p.headY = (Math.sin(T * .23) * .6 + Math.sin(T * .61) * .25) * .32 * still;
+      if (!p.headX) p.headX = Math.sin(T * .37 + 2) * .06 * still;
+      p.lean = (p.lean || 0) + Math.sin(T * 1.9) * .01 * still;
+    }
+    // andando: ombros giram contra o quadril, cabeça fica estável (compensa a inclinação do tronco)
+    if (amt > .1) {
+      const ph = a.phase || 0;
+      p.twist = (p.twist || 0) + Math.sin(ph) * .045 * amt * (1 - run);
+      p.headX = (p.headX || 0) - lerp(.05, .3, run) * amt * .75;
+      p.headY = (p.headY || 0) - Math.sin(ph) * .08 * amt;
+      p.sway = (p.sway || 0) + Math.cos(ph) * .6 * amt * (1 - run);
+    }
   }
 };
 // ===== Cobertura: agachar atrás de parede ou carro, espiar de lado e atirar (movimento gravado pelo jogador) =====
